@@ -712,7 +712,7 @@ body[data-tab="create"] .snack{bottom:calc(var(--tabbar-h) + var(--actionbar-h) 
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.6.2';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -3472,7 +3472,7 @@ function syncErrText(e, cfg) {
 }
 
 /* ---------- Áp dữ liệu đã gộp vào máy này ---------- */
-function applySynced(list, tombs, rd, editingCreated) {
+function applySynced(list, tombs, rd, editingCreated, joining) {
   sync.applying = true;
   let changed = false, added = 0;
   try {
@@ -3493,14 +3493,27 @@ function applySynced(list, tombs, rd, editingCreated) {
     }
     if (rd) {
       syncTrack = false;
-      state.settings = normalizeSettings(rd.settings);
+      const incoming = normalizeSettings(rd.settings);
+      let keptLocal = false;
+      if (joining) {
+        /* Máy mới tham gia: mục nào trên kho còn MẶC ĐỊNH mà máy này đã sửa riêng → giữ của máy này */
+        const def = normalizeSettings(null), mine = state.settings || def;
+        Object.keys(incoming).forEach(k => {
+          const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+          if (same(incoming[k], def[k]) && mine[k] !== undefined && !same(mine[k], def[k])) { incoming[k] = mine[k]; keptLocal = true; }
+        });
+      }
+      state.settings = incoming;
       store.set(LS_KEYS.settings, state.settings);
+      let keptQr = false;
       [1, 2].forEach(slot => {
         const v = rd.qr ? rd.qr['qr' + slot] : null;
         if (typeof v === 'string' && /^data:image\//.test(v)) store.setRaw(qrKey(slot), v);
+        else if (joining && store.getRaw(qrKey(slot))) keptQr = true; /* máy mới tham gia: kho chưa có QR → GIỮ QR của máy này */
         else store.remove(qrKey(slot));
       });
-      store.setRaw(SYNC_KEYS.setAt, rd.settingsAt || '');
+      /* giữ QR của máy này → đánh dấu Cài Đặt mới hơn để đẩy QR lên kho cho máy kia */
+      store.setRaw(SYNC_KEYS.setAt, (keptQr || keptLocal) ? new Date().toISOString() : (rd.settingsAt || ''));
       syncTrack = true;
       renderSettings();
       renderQuick();
@@ -3533,8 +3546,8 @@ async function syncNow(manual) {
       const localAt = store.getRaw(SYNC_KEYS.setAt) || '';
       const remoteAt = rd && rd.settingsAt ? String(rd.settingsAt) : '';
       const useRemote = !!(rd && rd.settings && (localAt === '' || remoteAt > localAt));
-      applySynced(merged.list, tombs, useRemote ? rd : null, editInv ? editInv.createdAt : null);
-      let at = useRemote ? remoteAt : localAt;
+      applySynced(merged.list, tombs, useRemote ? rd : null, editInv ? editInv.createdAt : null, localAt === '');
+      let at = store.getRaw(SYNC_KEYS.setAt) || (useRemote ? remoteAt : localAt);
       if (!at) { at = new Date().toISOString(); store.setRaw(SYNC_KEYS.setAt, at); }
       const payload = syncPayload(state.invoices, tombs, at);
       let remoteTxt = null;
