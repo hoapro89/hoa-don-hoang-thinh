@@ -394,6 +394,7 @@ body.worker .costrow,body.worker .cost-only,body.worker #btnCostToggle,body.work
 body.worker #view-settings>*:not(.vhead):not(.wk-only):not(.ver){display:none!important}
 body.worker #view-settings .vhead .saved{display:none!important}
 .month-h.inbox-h{color:var(--orange)}
+body.owner .wk-setup{display:none!important}
 .sec .linkbtn{padding:0 2px;min-height:0;font-size:13px;font-weight:700;text-transform:none;letter-spacing:0}
 .sec .sec-r{display:flex;align-items:baseline;gap:12px}
 .pay{margin-top:12px;padding:12px;border-radius:14px;background:var(--card);border:1.5px solid var(--sep)}
@@ -794,13 +795,13 @@ body.worker #view-settings .vhead .saved{display:none!important}
   </div>
   <p class="set-note">Thợ lập đơn trên điện thoại của thợ → đơn hiện ở <b>Lịch Sử › 📥 Chờ duyệt</b>. Anh bấm vào đơn → <b>Duyệt vào sổ</b> (tự điền giá vốn theo nút chọn nhanh, trừ kho) hoặc <b>Từ chối</b>. Kho thợ là kho RIÊNG: máy thợ không bao giờ thấy giá vốn, tiền lời, sổ sách của anh.</p>
 
-  <div class="sec">Đây là điện thoại của thợ?</div>
-  <div class="card">
+  <div class="sec wk-setup">Đây là điện thoại của thợ?</div>
+  <div class="card wk-setup">
     <label class="field" style="margin-top:0"><span>Tên thợ dùng máy này</span><input id="wkName" type="text" autocomplete="off" placeholder="VD: Tuấn"></label>
     <label class="field"><span>Mã thợ (chủ tiệm gửi qua Zalo)</span><input id="wkToken" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></label>
     <button type="button" class="btn tinted block" id="btnWorkerOn">📋 Dán mã thợ &amp; bật chế độ thợ</button>
   </div>
-  <p class="set-note">CHỈ bật trên điện thoại của thợ. Bật xong máy này chỉ còn lập đơn & gửi hóa đơn cho khách, không xem được giá vốn, tiền lời, sổ sách.</p>
+  <p class="set-note wk-setup">CHỈ bật trên điện thoại của thợ. Bật xong máy này chỉ còn lập đơn & gửi hóa đơn cho khách, không xem được giá vốn, tiền lời, sổ sách.</p>
 
   <div class="sec wk-only">👷 Chế độ thợ</div>
   <div class="card wk-only">
@@ -5542,6 +5543,8 @@ function renderInboxCard() {
   const el = $('#inboxInfo');
   if (!el) return;
   const cfg = inboxCfg();
+  /* máy của chủ tiệm (đã bật đồng bộ sổ hoặc nhận đơn thợ) → ẩn mục “Đây là điện thoại của thợ?” cho khỏi bấm nhầm */
+  document.body.classList.toggle('owner', !isWorker() && !!(cfg || store.get(SYNC_KEYS.cfg, null)));
   $('#inboxSetup').hidden = !!cfg;
   $('#inboxOn').hidden = !cfg;
   if (!cfg) { el.innerHTML = 'Chưa bật. Thợ chưa gửi đơn được cho anh.'; return; }
