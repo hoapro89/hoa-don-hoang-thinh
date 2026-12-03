@@ -427,6 +427,8 @@ body.nocost .costrow,body.nocost .cost-only{display:none!important}
 .dcost input:focus{border-color:var(--brand);background:var(--card)}
 .dcost input.empty{border-color:rgba(217,72,15,.55);background:var(--orange-soft)}
 .field input.big{font-size:22px;font-weight:800}
+#outBox .field input{background:var(--fill);font-size:17px;font-weight:600}
+#outBox #fOut{font-size:19px;font-weight:800}
 
 /* ---------- v1.8: kho ---------- */
 .qbtn .qs{font-size:12px;font-weight:800;color:var(--green)}
@@ -572,6 +574,13 @@ body.nocost .costrow,body.nocost .cost-only{display:none!important}
         <div class="pay-line"><span>Khách còn nợ</span><b id="sDebt">0đ</b></div>
       </div>
     </div>
+    <div class="pay cost-only" id="outBox">
+      <span class="lbl">🔒 Thuê thợ ngoài cho đơn này (không in lên hóa đơn)</span>
+      <div class="grid2" style="margin-top:6px">
+        <label class="field"><span>Tiền công (đ)</span><input id="fOut" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"></label>
+        <label class="field"><span>Tên thợ / ghi chú</span><input id="fOutNote" type="text" autocomplete="off" placeholder="VD: anh Tâm gắn 1 cam"></label>
+      </div>
+    </div>
     <div class="oprofit cost-only" id="oProfit" hidden></div>
   </div>
 
@@ -642,6 +651,7 @@ body.nocost .costrow,body.nocost .cost-only{display:none!important}
     <div class="sec">Ghi khoản chi</div>
     <div class="card">
       <label class="field"><span>Số tiền (đ)</span><input id="xAmt" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"></label>
+      <div class="chips catchips" id="xQuick"><button type="button" class="chip" data-a="20000">20.000</button><button type="button" class="chip" data-a="40000">40.000</button><button type="button" class="chip" data-a="50000">50.000</button><button type="button" class="chip" data-a="80000">80.000</button><button type="button" class="chip" data-a="100000">100.000</button><button type="button" class="chip" data-a="200000">200.000</button></div>
       <div class="seg seg-tall" id="xGrp" style="margin-bottom:12px"><button type="button" data-g="shop" class="on">🏪 Chi của tiệm</button><button type="button" data-g="home">🏠 Chi gia đình</button></div>
       <span class="lbl">Chi cho việc gì</span>
       <div class="chips catchips" id="xCats"></div>
@@ -900,7 +910,7 @@ body.nocost .costrow,body.nocost .cost-only{display:none!important}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -965,7 +975,7 @@ const EXP_CATS = [
   { k: 'dt', g: 'shop', t: '📱 Điện thoại, mạng' },
   { k: 'nha', g: 'shop', t: '🏪 Mặt bằng, điện nước tiệm' },
   { k: 'vattu', g: 'shop', t: '🔧 Vật tư, dụng cụ' },
-  { k: 'ship', g: 'shop', t: '🚚 Vận chuyển' },
+  { k: 'ship', g: 'shop', t: '🚚 Xe lấy hàng, vận chuyển' },
   { k: 'khac', g: 'shop', t: '📦 Khác (tiệm)' },
   { k: 'h_an', g: 'home', t: '🍚 Chợ, ăn uống nhà' },
   { k: 'h_dien', g: 'home', t: '💡 Điện nước nhà' },
@@ -1964,6 +1974,8 @@ function sanitizeInvoice(x) {
     }
   }
   const careAt = parseYMD(str(x.careAt)) ? str(x.careAt) : '';
+  const outLabor = Math.max(0, Math.round(num(x.outLabor, 0))); /* v1.9: tiền thuê thợ ngoài của đơn (không in) */
+  const outNote = outLabor ? str(x.outNote) : '';
   return {
     id, date,
     createdAt: created,
@@ -1978,7 +1990,7 @@ function sanitizeInvoice(x) {
     vatRate, vat,
     total,
     terms: x.terms != null ? str(x.terms) : '',
-    pays, pm, careAt
+    pays, pm, careAt, outLabor, outNote
   };
 }
 /* Bỏ các trường rỗng của v1.7 khi lưu (giá vốn chưa nhập, đơn đã trả đủ) → đơn cũ lưu giống hệt bản trước */
@@ -1987,6 +1999,7 @@ function packInvoiceFields(o, inv) {
   if (!o.pays) delete o.pays;
   if (!o.pm) delete o.pm;
   if (!o.careAt) delete o.careAt;
+  if (!o.outLabor) { delete o.outLabor; delete o.outNote; }
   o.items = inv.items.map(it => { if (it.cost != null) return it; const c = Object.assign({}, it); delete c.cost; return c; });
 }
 /* ---------- v1.7: giá vốn, lời, công nợ của 1 hóa đơn ---------- */
@@ -1997,7 +2010,7 @@ function costVal(v) {
 }
 function invCost(inv) { return inv.items.reduce((a, it) => a + it.qty * (it.cost || 0), 0); }
 function invSales(inv) { return inv.subtotal - inv.discount; } /* tiền bán (chưa tính VAT — VAT là tiền thuế thu hộ) */
-function invProfit(inv) { return invSales(inv) - invCost(inv); }
+function invProfit(inv) { return invSales(inv) - invCost(inv) - (inv.outLabor || 0); } /* lời đơn = tiền bán − giá vốn − thuê thợ ngoài */
 function invMissingCost(inv) { return inv.items.filter(it => it.cost == null).length; }
 function paySum(inv) { return inv.pays ? inv.pays.reduce((a, q) => a + q.a, 0) : inv.total; }
 function paidOf(inv) { return Math.min(inv.total, paySum(inv)); }
@@ -2074,7 +2087,8 @@ function blankForm() {
     terms: state.settings.terms,
     payMode: 'full', /* v1.7: 'full' = khách trả đủ, 'debt' = ghi nợ */
     pm: (store.get(LS_KEYS.meta, {}) || {}).lastPm === 'bank' ? 'bank' : 'cash', /* v1.8: tiền mặt / chuyển khoản */
-    paid: 0          /* số tiền khách trả trước khi ghi nợ */
+    paid: 0,         /* số tiền khách trả trước khi ghi nợ */
+    outLabor: 0, outNote: '' /* v1.9: thuê thợ ngoài */
   };
 }
 function normalizeFormItem(it) {
@@ -2114,6 +2128,8 @@ function restoreDraft() {
     f.payMode = d.form.payMode === 'debt' ? 'debt' : 'full';
     f.paid = Math.max(0, Math.round(num(d.form.paid)));
     if (d.form.pm === 'cash' || d.form.pm === 'bank' || d.form.pm === '') f.pm = d.form.pm;
+    f.outLabor = Math.max(0, Math.round(num(d.form.outLabor)));
+    f.outNote = str(d.form.outNote);
     state.form = f;
     state.editingId = d.editingId && state.invoices.some(i => i.id === d.editingId) ? d.editingId : null;
     state.dateTouched = !!d.dateTouched;
@@ -2168,6 +2184,8 @@ function renderForm() {
   $('#fDiscNote').value = f.discountNote;
   $('#fTerms').value = f.terms;
   $('#fPaid').value = f.paid ? fmtNum(f.paid) : '';
+  $('#fOut').value = f.outLabor ? fmtNum(f.outLabor) : '';
+  $('#fOutNote').value = f.outNote || '';
   renderIdAndBanner();
   renderItems();
   updateTotals();
@@ -2250,7 +2268,8 @@ function calcTotals(f) {
   const cost = f.items.reduce((a, it) => a + (it.qty || 0) * (it.cost || 0), 0);
   const missing = f.items.filter(it => it.cost == null && (str(it.name).trim() || it.price > 0)).length;
   const paid = f.payMode === 'debt' ? Math.min(Math.max(0, f.paid || 0), total) : total;
-  return { sub, disc, base, rate, vat, total, cost, missing, profit: base - cost, paid, debt: total - paid };
+  const out = Math.max(0, f.outLabor || 0);
+  return { sub, disc, base, rate, vat, total, cost, missing, out, profit: base - cost - out, paid, debt: total - paid };
 }
 function updateTotals() {
   const t = calcTotals(state.form);
@@ -2287,7 +2306,7 @@ function updateTotals() {
   op.hidden = !hasItems;
   if (hasItems) {
     op.classList.toggle('neg', t.profit < 0);
-    op.innerHTML = '<span>🔒 Lời đơn này <small>' + (t.missing ? '⚠️ ' + t.missing + ' món chưa nhập giá vốn' : 'tiền bán − giá vốn · không in lên hóa đơn') + '</small></span><b>' + fmtMoney(t.profit) + '</b>';
+    op.innerHTML = '<span>🔒 Lời đơn này <small>' + (t.missing ? '⚠️ ' + t.missing + ' món chưa nhập giá vốn' : 'tiền bán − giá vốn' + (t.out ? ' − thợ ngoài ' + fmtMoney(t.out) : '') + ' · không in lên hóa đơn') + '</small></span><b>' + fmtMoney(t.profit) + '</b>';
   }
 }
 
@@ -2425,7 +2444,9 @@ function buildInvoiceFromForm() {
     terms: str(f.terms),
     pays,
     pm: f.pm,
-    careAt: existing ? existing.careAt : ''
+    careAt: existing ? existing.careAt : '',
+    outLabor: Math.max(0, Math.round(num(f.outLabor))),
+    outNote: str(f.outNote).trim()
   });
 }
 function focusFirstZeroPrice() {
@@ -2653,6 +2674,8 @@ function setupCreate() {
     state.form.pm = b.dataset.m;
     updateTotals(); saveDraftSoon();
   });
+  $('#fOut').addEventListener('input', e => { state.form.outLabor = moneyInput(e.target); updateTotals(); saveDraftSoon(); });
+  $('#fOutNote').addEventListener('input', e => { state.form.outNote = e.target.value; saveDraftSoon(); });
   $('#fPaid').addEventListener('input', e => { state.form.paid = moneyInput(e.target); updateTotals(); saveDraftSoon(); });
   $('#btnCostToggle').addEventListener('click', () => {
     state.hideCost = !state.hideCost;
@@ -3096,6 +3119,8 @@ function detailCostHTML(inv) {
     '</div>').join('');
   return '<div class="sec cost-only"><span>🔒 Giá vốn &amp; tiền lời</span><small>không in lên hóa đơn</small></div>' +
     '<div class="card cost-only">' + rows +
+    '<div class="dcost"><div class="nm">👷 Thuê thợ ngoài<small>' + (inv.outNote ? esc(inv.outNote) : 'tiền công thợ ngoài làm đơn này') + '</small></div>' +
+    (editing ? '<b>' + fmtMoney(inv.outLabor || 0) + '</b>' : '<input data-ol="1" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Tiền thuê thợ ngoài" placeholder="0" value="' + (inv.outLabor ? fmtNum(inv.outLabor) : '') + '">') + '</div>' +
     (editing ? '<div class="dnote" style="margin-top:8px">Đơn này đang mở ở tab Tạo Hóa Đơn — sửa giá vốn ở đó.</div>' : '<div class="dnote" style="margin-top:8px">Nhập giá vốn của 1 ĐVT (1 cái / 1 mét…). Món không tốn vốn (công lắp) thì nhập 0.</div>') +
     '<div id="dtProfit">' + detailProfitHTML(inv) + '</div></div>';
 }
@@ -3103,6 +3128,7 @@ function detailProfitHTML(inv) {
   const c = invCost(inv), p = invProfit(inv), miss = invMissingCost(inv);
   return '<div class="kv" style="margin-top:10px"><span>Tiền bán (chưa VAT)</span><b>' + fmtMoney(invSales(inv)) + '</b></div>' +
     '<div class="kv"><span>Tổng giá vốn</span><b>' + fmtMoney(c) + '</b></div>' +
+    (inv.outLabor ? '<div class="kv"><span>Thuê thợ ngoài</span><b>' + fmtMoney(inv.outLabor) + '</b></div>' : '') +
     '<div class="kv res"><span>Lời đơn này</span><b class="' + (p < 0 ? 'red' : 'green') + '">' + fmtMoney(p) + '</b></div>' +
     (miss ? '<div class="warnline" style="color:var(--orange)">⚠️ ' + miss + ' món chưa nhập giá vốn → tiền lời đang tính cao hơn thực tế.</div>' : '');
 }
@@ -3114,12 +3140,17 @@ let costSaveTimer = 0;
 function onDetailCostInput(el) {
   const inv = state.invoices.find(x => x.id === detailId);
   if (!inv) return;
-  const i = parseInt(el.dataset.ci, 10);
-  const v = moneyInput(el);
-  const cost = el.value === '' ? null : v;
-  el.classList.toggle('empty', cost == null);
-  const items = inv.items.map((it, k) => (k === i ? Object.assign({}, it, { cost }) : it));
-  const nv = sanitizeInvoice(Object.assign({}, inv, { items, updatedAt: new Date().toISOString() }));
+  let nv;
+  if (el.dataset.ol) {
+    nv = sanitizeInvoice(Object.assign({}, inv, { outLabor: moneyInput(el), updatedAt: new Date().toISOString() }));
+  } else {
+    const i = parseInt(el.dataset.ci, 10);
+    const v = moneyInput(el);
+    const cost = el.value === '' ? null : v;
+    el.classList.toggle('empty', cost == null);
+    const items = inv.items.map((it, k) => (k === i ? Object.assign({}, it, { cost }) : it));
+    nv = sanitizeInvoice(Object.assign({}, inv, { items, updatedAt: new Date().toISOString() }));
+  }
   replaceInvoice(nv);
   $('#dtProfit').innerHTML = detailProfitHTML(nv);
   clearTimeout(costSaveTimer);
@@ -3215,7 +3246,9 @@ async function loadInvoiceForEdit(id) {
     terms: inv.terms,
     payMode: debtOf(inv) > 0 ? 'debt' : 'full',
     paid: paidOf(inv),
-    pm: inv.pm || ''
+    pm: inv.pm || '',
+    outLabor: inv.outLabor || 0,
+    outNote: inv.outNote || ''
   };
   state.editingId = inv.id;
   state.dateTouched = true;
@@ -3278,8 +3311,8 @@ function setupHistory() {
     renderHistory();
   });
   $('#hStats').addEventListener('click', e => { const s2 = e.target.closest('[data-ym]'); if (s2) openBooks(s2.dataset.ym, 'report'); });
-  $('#dtBody').addEventListener('input', e => { if (e.target.dataset && e.target.dataset.ci != null) onDetailCostInput(e.target); });
-  $('#dtBody').addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.ci != null) flushDetailCost(); });
+  $('#dtBody').addEventListener('input', e => { if (e.target.dataset && (e.target.dataset.ci != null || e.target.dataset.ol)) onDetailCostInput(e.target); });
+  $('#dtBody').addEventListener('focusout', e => { if (e.target.dataset && (e.target.dataset.ci != null || e.target.dataset.ol)) flushDetailCost(); });
   $('#dtBody').addEventListener('click', e => {
     const b = e.target.closest('[data-dact]');
     if (!b || !detailId) return;
@@ -4017,7 +4050,7 @@ function refreshStockUI() {
 
 /* ---------- Số liệu 1 tháng ---------- */
 function monthReport(ym) {
-  const r = { ym, n: 0, sales: 0, vat: 0, cost: 0, disc: 0, debt: 0, debtN: 0, cash: 0, byM: { cash: 0, bank: 0, '': 0 }, bankList: [], missing: [], items: new Map(), wages: 0, wageAdv: 0, wageN: 0, byWorker: new Map(), exp: 0, expN: 0, expShop: 0, expHome: 0, byCat: new Map(), stockBuy: 0 };
+  const r = { ym, n: 0, sales: 0, vat: 0, cost: 0, disc: 0, debt: 0, debtN: 0, cash: 0, byM: { cash: 0, bank: 0, '': 0 }, bankList: [], missing: [], items: new Map(), wages: 0, wageAdv: 0, wageN: 0, byWorker: new Map(), exp: 0, expN: 0, expShop: 0, expHome: 0, byCat: new Map(), stockBuy: 0, outLab: 0, outList: [], bonus: 0 };
   state.invoices.forEach(inv => {
     /* tiền thực thu trong tháng (kể cả thu nợ của đơn tháng trước), tách tiền mặt / chuyển khoản */
     payList(inv).forEach(q => {
@@ -4032,6 +4065,7 @@ function monthReport(ym) {
     r.vat += inv.vat;
     r.cost += invCost(inv);
     r.disc += inv.discount;
+    if (inv.outLabor) { r.outLab += inv.outLabor; r.outList.push(inv); }
     const d = debtOf(inv);
     if (d > 0) { r.debt += d; r.debtN++; }
     inv.items.forEach(it => {
@@ -4047,8 +4081,9 @@ function monthReport(ym) {
     const g = wageGross(w);
     r.wages += g; r.wageAdv += w.adv; r.wageN++;
     const k = w.wk || w.name;
-    const x = r.byWorker.get(k) || { name: workerName(w), sum: 0, days: 0, weeks: 0 };
-    x.sum += g; x.days += w.days; x.weeks++;
+    const x = r.byWorker.get(k) || { name: workerName(w), sum: 0, days: 0, weeks: 0, bonus: 0 };
+    x.sum += g; x.days += w.days; x.weeks++; x.bonus += w.bonus;
+    r.bonus += w.bonus;
     r.byWorker.set(k, x);
   });
   state.books.expenses.forEach(e => {
@@ -4059,7 +4094,7 @@ function monthReport(ym) {
   });
   state.books.moves.forEach(m => { if (m.kind === 'in' && ymOf(m.d) === ym) r.stockBuy += m.q * m.cost; });
   r.gross = r.sales - r.cost;
-  r.net = r.gross - r.wages - r.expShop; /* lời của TIỆM: chi tiêu gia đình không trừ ở đây */
+  r.net = r.gross - r.outLab - r.wages - r.expShop; /* lời của TIỆM: chi tiêu gia đình không trừ ở đây */
   r.save = r.net - r.expHome;           /* còn để dành sau khi trừ chi tiêu gia đình */
   r.empty = !r.n && !r.wageN && !r.expN;
   return r;
@@ -4129,7 +4164,9 @@ function renderReport() {
     (r.disc ? '<div class="kv sub"><span>đã trừ giảm giá ' + fmtMoney(r.disc) + '</span><b></b></div>' : '') +
     '<div class="kv"><span>− Giá vốn hàng bán</span><b>' + fmtMoney(r.cost) + '</b></div>' +
     '<div class="kv res"><span>= Lãi gộp' + (r.sales > 0 ? ' (' + pct(r.gross, r.sales) + '%)' : '') + '</span><b class="' + (r.gross < 0 ? 'red' : 'green') + '">' + fmtMoney(r.gross) + '</b></div>' +
+    '<div class="kv"><span>− Thuê thợ ngoài (' + r.outList.length + ' đơn)</span><b>' + fmtMoney(r.outLab) + '</b></div>' +
     '<div class="kv"><span>− Lương thợ (' + r.wageN + ' lượt)</span><b>' + fmtMoney(r.wages) + '</b></div>' +
+    (r.bonus ? '<div class="kv sub"><span>trong đó bồi dưỡng / thưởng</span><b>' + fmtMoney(r.bonus) + '</b></div>' : '') +
     '<div class="kv"><span>− Chi phí tiệm</span><b>' + fmtMoney(r.expShop) + '</b></div>' +
     '<div class="kv res total"><span>= ' + (neg ? 'TIỆM LỖ' : 'TIỆM LỜI THỰC') + '</span><b class="' + (neg ? 'red' : 'green') + '">' + (neg ? '−' : '') + fmtMoney(Math.abs(r.net)) + '</b></div>' +
   '</div>';
@@ -4156,7 +4193,12 @@ function renderReport() {
   }
   if (r.byWorker.size) {
     h += '<div class="sec">Lương theo thợ</div><div class="card">' + Array.from(r.byWorker.values()).sort((a, b) => b.sum - a.sum).map(x =>
-      '<div class="kv"><span>' + esc(x.name) + ' · ' + fmtDays(Math.round(x.days * 10) / 10) + ' công / ' + x.weeks + ' tuần</span><b>' + fmtMoney(x.sum) + '</b></div>').join('') + '</div>';
+      '<div class="kv"><span>' + esc(x.name) + ' · ' + fmtDays(Math.round(x.days * 10) / 10) + ' công / ' + x.weeks + ' tuần' + (x.bonus ? ' · bồi dưỡng ' + fmtMoney(x.bonus) : '') + '</span><b>' + fmtMoney(x.sum) + '</b></div>').join('') + '</div>';
+  }
+  if (r.outList.length) {
+    h += '<div class="sec"><span>Thuê thợ ngoài</span><small>theo từng đơn</small></div><div class="card">' + r.outList.slice().sort((a, b) => a.date.localeCompare(b.date)).map(inv =>
+      '<div class="kv" data-id="' + esc(inv.id) + '"><span class="wrap">' + shortDM(inv.date) + ' · ' + esc(inv.customer.name || 'Khách lẻ') + (inv.outNote ? ' · ' + esc(inv.outNote) : '') + '<br><small style="color:var(--text3)">lời đơn sau khi trả thợ: ' + fmtMoney(invProfit(inv)) + '</small></span><b>' + fmtMoney(inv.outLabor) + '</b></div>').join('') +
+      '<div class="kv res"><span>Tổng thuê thợ ngoài</span><b>' + fmtMoney(r.outLab) + '</b></div></div>';
   }
   if (r.byCat.size) {
     const cats = Array.from(r.byCat.entries()).sort((a, b) => (catGrp(a[0]) === catGrp(b[0]) ? b[1] - a[1] : catGrp(a[0]) === 'shop' ? -1 : 1));
@@ -4194,7 +4236,8 @@ function reportText() {
     'Bán hàng: ' + r.n + ' đơn – ' + fmtMoney(r.sales),
     'Giá vốn: ' + fmtMoney(r.cost),
     'Lãi gộp: ' + fmtMoney(r.gross),
-    'Lương thợ: ' + fmtMoney(r.wages),
+    'Thuê thợ ngoài: ' + fmtMoney(r.outLab),
+    'Lương thợ: ' + fmtMoney(r.wages) + (r.bonus ? ' (bồi dưỡng ' + fmtMoney(r.bonus) + ')' : ''),
     'Chi phí tiệm: ' + fmtMoney(r.expShop),
     (r.net < 0 ? 'TIỆM LỖ: −' : 'TIỆM LỜI THỰC: ') + fmtMoney(Math.abs(r.net)),
     'Gia đình tiêu: ' + fmtMoney(r.expHome) + ' · Để dành: ' + fmtMoney(r.save),
@@ -4270,7 +4313,7 @@ function renderWagePanel() {
         '<label class="field"><span>Số ngày công</span><input data-wf="days" type="text" inputmode="decimal" autocomplete="off" value="' + (v.days ? fmtDays(v.days) : '') + '" placeholder="0"></label>' +
         '<label class="field"><span>Lương 1 ngày (đ)</span><input data-wf="rate" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + mv(v.rate) + '" placeholder="0"></label>' +
       '</div><div class="grid2">' +
-        '<label class="field"><span>Thưởng / làm thêm (đ)</span><input data-wf="bonus" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + mv(v.bonus) + '" placeholder="0"></label>' +
+        '<label class="field"><span>Bồi dưỡng / thưởng (đ)</span><input data-wf="bonus" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + mv(v.bonus) + '" placeholder="0"></label>' +
         '<label class="field"><span>Đã ứng trong tuần (đ)</span><input data-wf="adv" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + mv(v.adv) + '" placeholder="0"></label>' +
       '</div>' +
       '<div class="wk-pay"><span data-wo="calc"></span><b data-wo="pay"></b></div>' +
@@ -4655,6 +4698,10 @@ function setupBooks() {
   });
   /* chi phí */
   $('#xAmt').addEventListener('input', e => moneyInput(e.target));
+  $('#xQuick').addEventListener('click', e => {
+    const c = e.target.closest('[data-a]');
+    if (c) $('#xAmt').value = fmtNum(parseInt(c.dataset.a, 10));
+  });
   $('#xCats').addEventListener('click', e => {
     const c = e.target.closest('[data-cat]');
     if (!c) return;
@@ -4871,7 +4918,7 @@ function expandInvoices(d) {
 }
 /* Gộp nhiều danh sách → 1 danh sách (theo createdAt), bỏ đơn đã xóa, sửa mã trùng */
 /* v1.7: cùng giờ sửa → ưu tiên bản có nhiều thông tin hơn (giá vốn, công nợ): máy chạy bản cũ đọc vào sẽ làm rơi các trường này */
-function invRich(v) { return v.items.reduce((a, it) => a + (it.cost != null ? 1 : 0), 0) + (v.pays ? 1 : 0) + (v.pm ? 1 : 0) + (v.careAt ? 1 : 0); }
+function invRich(v) { return v.items.reduce((a, it) => a + (it.cost != null ? 1 : 0), 0) + (v.pays ? 1 : 0) + (v.pm ? 1 : 0) + (v.careAt ? 1 : 0) + (v.outLabor ? 1 : 0); }
 function syncMergeInvoices(lists, tombs) {
   const m = new Map();
   lists.forEach(list => (list || []).forEach(x => {
