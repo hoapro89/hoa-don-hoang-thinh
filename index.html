@@ -3028,15 +3028,29 @@ function showRestoreDialog(p) {
   });
 }
 function applyRestore(p, mode, withSettings) {
-  let added = 0, updated = 0;
+  let added = 0, updated = 0, renamed = 0;
   if (mode === 'replace') {
     state.invoices = p.invoices.slice();
     added = p.invoices.length;
   } else {
     const map = new Map(state.invoices.map(i => [i.id, i]));
+    /* Mã trống kế tiếp trong cùng ngày, tính trên dữ liệu ĐÃ GỘP (tránh đè đơn) */
+    const freeId = id => {
+      const m = /^(.*-)(\d+)$/.exec(id);
+      if (!m) { let k = 2; while (map.has(id + '-' + k)) k++; return id + '-' + k; }
+      let max = 0;
+      map.forEach((v, k) => { if (k.indexOf(m[1]) === 0) { const n = parseInt(k.slice(m[1].length), 10); if (n > max) max = n; } });
+      return m[1] + pad(max + 1);
+    };
     p.invoices.forEach(inv => {
       const cur = map.get(inv.id);
       if (!cur) { map.set(inv.id, inv); added++; }
+      else if (inv.createdAt && cur.createdAt && inv.createdAt !== cur.createdAt) {
+        /* Trùng mã nhưng là 2 đơn KHÁC NHAU (tạo trên 2 máy khác nhau) → giữ cả hai, đổi mã đơn từ file */
+        const nid = freeId(inv.id);
+        map.set(nid, Object.assign({}, inv, { id: nid }));
+        added++; renamed++;
+      }
       else if ((inv.updatedAt || '') > (cur.updatedAt || '')) { map.set(inv.id, inv); updated++; }
     });
     state.invoices = Array.from(map.values());
@@ -3064,7 +3078,8 @@ function applyRestore(p, mode, withSettings) {
   if (!ok) return;
   uiAlert('Khôi phục xong', mode === 'replace'
     ? 'Đã thay bằng ' + state.invoices.length + ' hóa đơn từ file sao lưu.'
-    : 'Thêm mới ' + added + ' đơn, cập nhật ' + updated + ' đơn. Trên máy hiện có ' + state.invoices.length + ' hóa đơn.');
+    : 'Thêm mới ' + added + ' đơn, cập nhật ' + updated + ' đơn. Trên máy hiện có ' + state.invoices.length + ' hóa đơn.' +
+      (renamed ? '\n' + renamed + ' đơn bị trùng mã với đơn khác trên máy nên đã được đổi sang mã mới (giữ đủ cả hai).' : ''));
 }
 
 /* ---------- Gắn sự kiện Tab 3 ---------- */
