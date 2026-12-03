@@ -910,7 +910,7 @@ body.nocost .costrow,body.nocost .cost-only{display:none!important}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '1.10';
+const APP_VERSION = '1.11';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -4647,27 +4647,46 @@ function moveDialog(sk) {
    - nút Cáp 6 cũ → "Cáp 6 Trong Nhà"; thêm nút "Cáp 6 Ngoài Trời" (giá tự nhập)
    - liên kết mặt hàng kho (tìm theo tên) với nút chọn nhanh để bán ra tự trừ kho.
    Chỉ THÊM liên kết, không xóa gì; chạy lại cũng không trùng (theo id). */
-const SETUP_REV = 1;
+const SETUP_REV = 2;
+/* Mỗi đợt (rev) chạy đúng 1 lần theo settings.setupRev; máy chưa chạy đợt trước sẽ chạy lần lượt. Chỉ THÊM, không xóa, không trùng (theo id). */
 function runSetupMigrations() {
   const S = state.settings;
-  if ((S.setupRev || 0) >= SETUP_REV) return null;
+  const rev = S.setupRev || 0;
+  if (rev >= SETUP_REV) return null;
   const notes = [];
   const q = S.quick;
-  const c6 = q.find(x => x.id === 'q_cat6');
-  if (c6 && c6.name === 'Dây mạng Cáp 6 (Cat6)') { c6.name = 'Dây mạng Cáp 6 Trong Nhà (Cat6)'; notes.push('Nút “Cáp 6” đổi tên thành “Cáp 6 Trong Nhà”'); }
-  if (!q.some(x => x.id === 'q_cat6out')) {
-    const i = q.findIndex(x => x.id === 'q_cat6');
-    q.splice(i >= 0 ? i + 1 : q.length, 0, { id: 'q_cat6out', name: 'Dây mạng Cáp 6 Ngoài Trời (Cat6)', unit: 'Mét', qty: 5, price: 0, warranty: 0, cost: null });
-    notes.push('Thêm nút “Cáp 6 Ngoài Trời” (giá: tự nhập khi lên đơn, có thể đặt giá sẵn trong Cài Đặt)');
+  const qb = id => q.find(x => x.id === id);
+  const insertAfter = (afterId, btn) => {
+    if (qb(btn.id)) return false;
+    const i = q.findIndex(x => x.id === afterId);
+    q.splice(i >= 0 ? i + 1 : q.length, 0, btn);
+    return true;
+  };
+  /* Đợt 1 (v1.10): Cáp 6 trong nhà / ngoài trời */
+  if (rev < 1) {
+    const c6 = qb('q_cat6');
+    if (c6 && c6.name === 'Dây mạng Cáp 6 (Cat6)') { c6.name = 'Dây mạng Cáp 6 Trong Nhà (Cat6)'; notes.push('Nút “Cáp 6” đổi tên thành “Cáp 6 Trong Nhà”'); }
+    if (insertAfter('q_cat6', { id: 'q_cat6out', name: 'Dây mạng Cáp 6 Ngoài Trời (Cat6)', unit: 'Mét', qty: 5, price: 0, warranty: 0, cost: null })) notes.push('Thêm nút “Cáp 6 Ngoài Trời”');
+  }
+  /* Đợt 2 (v1.11): giá Cáp 6 ngoài trời, nút Camera Wifi Dahua & Đầu ghi Dahua */
+  if (rev < 2) {
+    const co = qb('q_cat6out');
+    if (co && !co.price) { co.price = 17000; notes.push('Cáp 6 Ngoài Trời: giá bán 17.000đ/mét'); }
+    if (co && co.cost == null) { co.cost = 8000; notes.push('Cáp 6 Ngoài Trời: giá vốn 8.000đ/mét'); }
+    if (insertAfter('q_s31fep', { id: 'q_dahua_cam', name: 'Camera Wifi Dahua (Trọn gói: kèm thẻ nhớ 64GB)', unit: 'Bộ', qty: 1, price: 1700000, warranty: 12, cost: null })) notes.push('Thêm nút “Camera Wifi Dahua” 1.700.000đ (kèm thẻ nhớ)');
+    if (insertAfter('q_dahua_cam', { id: 'q_dahua_nvr', name: 'Đầu ghi IP Dahua 4 kênh', unit: 'Cái', qty: 1, price: 2200000, warranty: 12, cost: null })) notes.push('Thêm nút “Đầu ghi IP Dahua 4 kênh” 2.200.000đ');
   }
   const has = id => q.some(x => x.id === id);
+  /* liên kết kho theo tên mặt hàng (không dấu). Camera Dahua đã gồm thẻ trong cùng 1 mặt hàng → KHÔNG trừ thẻ Kioxia */
   const rules = [
     [n => /cap ?6/.test(n) && /trong/.test(n), ['q_cat6']],
     [n => /cap ?6/.test(n) && /ngoai/.test(n), ['q_cat6out']],
     [n => /cap ?5\b/.test(n), ['q_cat5']],
     [n => /a32/.test(n), ['q_a32']],
     [n => /s31/.test(n), ['q_s31fep']],
-    [n => /kioxia|the nho/.test(n), ['q_kioxia64', 'q_a32', 'q_s31fep']] /* camera trọn gói có kèm thẻ nhớ */
+    [n => /kioxia|the nho/.test(n), ['q_kioxia64', 'q_a32', 'q_s31fep']], /* bán lẻ thẻ + camera Imou trọn gói kèm thẻ */
+    [n => /dahua/.test(n) && /camera|cam |wifi/.test(n) && !/dau ghi/.test(n), ['q_dahua_cam']],
+    [n => /dau ghi/.test(n), ['q_dahua_nvr']]
   ];
   const now = nowIso();
   let booksChanged = false;
@@ -5289,7 +5308,7 @@ function init() {
   makeAppIcon();
   saveDraft();
   syncInit();
-  if (setupNotes && setupNotes.length) uiAlert('Đã tự cập nhật nút bán cáp & kho', '• ' + setupNotes.join('\n• ') + '\n\nTừ giờ bán bằng các nút này, kho tự trừ đúng số lượng trên đơn.');
+  if (setupNotes && setupNotes.length) uiAlert('Đã tự cập nhật nút bán hàng & kho', '• ' + setupNotes.join('\n• ') + '\n\nTừ giờ bán bằng các nút này, kho tự trừ đúng số lượng trên đơn.');
   if (!store.ok) uiAlert('Không lưu được dữ liệu', 'Trình duyệt đang chặn bộ nhớ (localStorage) nên hóa đơn sẽ KHÔNG được lưu. Hãy tắt chế độ Duyệt web riêng tư rồi mở lại.');
   try {
     if (navigator.storage && navigator.storage.persist) {
