@@ -5447,8 +5447,8 @@ async function inboxSync(manual) {
   wk.busy = true;
   try {
     const r = await ghFetch(cfg, '/contents/');
-    if (!r.ok) throw ghErr(r.status);
-    const files = (await r.json()).filter(f => f && f.type === 'file' && /^tho-[A-Z0-9]+\.json$/.test(f.name));
+    if (!r.ok && r.status !== 404) throw ghErr(r.status); /* kho mới tạo, chưa có file nào → GitHub trả 404: coi như chưa có đơn */
+    const files = (r.ok ? await r.json() : []).filter(f => f && f.type === 'file' && /^tho-[A-Z0-9]+\.json$/.test(f.name));
     const all = [];
     for (const f of files) {
       const g = await ghGetJson(cfg, f.name);
