@@ -562,6 +562,21 @@ body[data-tab="create"] .snack{bottom:calc(var(--tabbar-h) + var(--actionbar-h) 
     <label class="field"><span>Lời cảm ơn cuối hóa đơn</span><input data-s="thanks" type="text" autocomplete="off"></label>
   </div>
 
+  <div class="sec">Đồng bộ tự động (máy tính ⇄ iPhone)</div>
+  <div class="card" id="syncCard">
+    <div class="backup-info" id="syncInfo" style="margin-top:0"></div>
+    <div id="syncSetup">
+      <label class="field" style="margin-top:12px"><span>Kho dữ liệu GitHub (riêng tư)</span><input id="syncRepo" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="hoapro89/hoa-don-data"></label>
+      <label class="field"><span>Mã truy cập (token GitHub)</span><input id="syncToken" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></label>
+      <button type="button" class="btn primary block" id="btnSyncOn">Bật đồng bộ</button>
+    </div>
+    <div id="syncOnBox" hidden>
+      <button type="button" class="btn primary block" id="btnSyncNow" style="margin-top:12px">Đồng bộ ngay</button>
+      <button type="button" class="linkbtn" id="btnSyncOff">Tắt đồng bộ trên máy này</button>
+    </div>
+  </div>
+  <p class="set-note">Bật trên cả máy tính và iPhone với <b>cùng một kho</b>: đơn tạo/sửa/xóa ở máy này sẽ tự sang máy kia (cần có mạng; mất mạng vẫn lên đơn bình thường, có mạng lại tự gửi). Cài Đặt và ảnh QR cũng được đồng bộ. Token chỉ lưu trên máy này, không nằm trong file app.</p>
+
   <div class="sec">Sao lưu &amp; khôi phục</div>
   <div class="card">
     <button type="button" class="btn primary block" id="btnBackup">
@@ -581,7 +596,7 @@ body[data-tab="create"] .snack{bottom:calc(var(--tabbar-h) + var(--actionbar-h) 
   <div class="card">
     <ul class="tips">
       <li>Mở bằng Safari → nút Chia sẻ → <b>“Thêm vào MH chính”</b> để dùng như một app, và để Safari không tự xóa dữ liệu khi lâu ngày không mở.</li>
-      <li>Toàn bộ dữ liệu chỉ nằm trên máy này. Xóa dữ liệu Safari hoặc đổi máy sẽ mất nếu chưa sao lưu.</li>
+      <li>Nếu chưa bật Đồng bộ tự động, toàn bộ dữ liệu chỉ nằm trên máy này. Xóa dữ liệu Safari hoặc đổi máy sẽ mất nếu chưa sao lưu.</li>
       <li>Gửi ảnh: bấm <b>“Chia sẻ / Gửi Zalo”</b>, hoặc nhấn giữ vào ảnh → <b>“Lưu vào Ảnh”</b>.</li>
     </ul>
     <div class="backup-info" id="storageInfo"></div>
@@ -695,7 +710,7 @@ body[data-tab="create"] .snack{bottom:calc(var(--tabbar-h) + var(--actionbar-h) 
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -909,6 +924,7 @@ function formatDateTime(iso) {
 
 /* ---------- Bộ nhớ localStorage (có bắt lỗi đầy bộ nhớ) ---------- */
 let storageDialogOpen = false;
+var syncTrack = false; /* true sau khi app mở xong: ghi nhận Cài Đặt/QR đổi để đồng bộ */
 const store = {
   ok: (function () {
     try { const k = '__htbh_test'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch (e) { return false; }
@@ -919,9 +935,14 @@ const store = {
   set(key, val) { return store.setRaw(key, JSON.stringify(val)); },
   getRaw(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
   setRaw(key, val) {
-    try { localStorage.setItem(key, val); return true; } catch (e) { console.error('localStorage', e); showStorageError(e); return false; }
+    try { localStorage.setItem(key, val); } catch (e) { console.error('localStorage', e); showStorageError(e); return false; }
+    if (syncTrack && (key === LS_KEYS.settings || key === LS_KEYS.qr1 || key === LS_KEYS.qr2)) markSettingsChanged();
+    return true;
   },
-  remove(key) { try { localStorage.removeItem(key); } catch (e) { /* bỏ qua */ } },
+  remove(key) {
+    try { localStorage.removeItem(key); } catch (e) { /* bỏ qua */ }
+    if (syncTrack && (key === LS_KEYS.qr1 || key === LS_KEYS.qr2)) markSettingsChanged();
+  },
   usage() {
     let t = 0;
     try {
@@ -1744,7 +1765,9 @@ function saveInvoices() {
     o.tref = k;
     return o;
   });
-  return store.set(LS_KEYS.invoices, { v: 2, terms, list });
+  const ok = store.set(LS_KEYS.invoices, { v: 2, terms, list });
+  if (!sync.applying) scheduleSync(2500);
+  return ok;
 }
 
 /* ---------- Phiếu đang nhập & bản nháp ---------- */
@@ -2601,6 +2624,7 @@ async function deleteInvoice(id) {
   if (!inv) return;
   const ok = await uiConfirm('Xóa hóa đơn này?', 'Đơn ' + id + ' – ' + (inv.customer.name || 'Khách lẻ') + ' (' + fmtMoney(inv.total) + ') sẽ bị xóa vĩnh viễn khỏi máy, kể cả dữ liệu bảo hành.', 'Xóa đơn', true);
   if (!ok) return;
+  addTombs([inv]);
   state.invoices = state.invoices.filter(x => x.id !== id);
   saveInvoices();
   if (state.editingId === id) { state.editingId = null; saveDraft(); renderIdAndBanner(); }
@@ -3030,6 +3054,8 @@ function showRestoreDialog(p) {
 function applyRestore(p, mode, withSettings) {
   let added = 0, updated = 0, renamed = 0;
   if (mode === 'replace') {
+    const keep = new Set(p.invoices.map(i => i.createdAt));
+    addTombs(state.invoices.filter(i => !keep.has(i.createdAt)));
     state.invoices = p.invoices.slice();
     added = p.invoices.length;
   } else {
@@ -3286,6 +3312,325 @@ function makeAppIcon() {
     });
   } catch (e) { /* bỏ qua */ }
 }
+/* =========================================================
+   ĐỒNG BỘ TỰ ĐỘNG máy tính ⇄ iPhone qua 1 kho GitHub RIÊNG TƯ (tùy chọn, từ v1.6)
+   - Mỗi máy nhập tên kho + token 1 lần (Cài Đặt → Đồng bộ tự động). Token chỉ lưu trên máy đó.
+   - Dữ liệu chung: file data.json trong kho riêng tư (cùng dạng gọn như localStorage).
+   - Nhận diện đơn bằng createdAt (thời điểm tạo, không đổi khi sửa) → sửa sau thắng (updatedAt).
+   - Xóa đơn: ghi "bia mộ" {c: createdAt, t: lúc xóa} để máy khác không đẩy đơn đã xóa ngược lại.
+   - Trùng mã HĐ (2 máy cùng tạo khi chưa kịp đồng bộ): đơn tạo TRƯỚC giữ mã, đơn sau nhận số kế tiếp.
+     Quy tắc cố định theo createdAt nên mọi máy gộp ra cùng một kết quả.
+   - Cài Đặt + ảnh QR: bản đổi sau cùng thắng (settingsAt). Máy mới bật đồng bộ nhận Cài Đặt từ kho.
+   ========================================================= */
+const SYNC_KEYS = { cfg: 'htbh_sync_cfg_v1', tomb: 'htbh_deleted_v1', setAt: 'htbh_settings_at_v1', last: 'htbh_sync_last_v1' };
+const SYNC_FILE = 'data.json';
+const SYNC_EVERY = 45000; /* tự kiểm tra kho mỗi 45 giây khi app đang mở */
+const sync = { busy: false, again: false, timer: null, applying: false, state: 'off', err: '' };
+
+function syncCfg() { const c = store.get(SYNC_KEYS.cfg, null); return c && c.token && c.repo ? c : null; }
+function loadTombs() { const t = store.get(SYNC_KEYS.tomb, []); return Array.isArray(t) ? t.filter(x => x && x.c && x.t) : []; }
+function mergeTombs(a, b) {
+  const m = new Map();
+  a.concat(b || []).forEach(x => {
+    if (!x || !x.c || !x.t) return;
+    const p = m.get(x.c);
+    if (!p || x.t > p.t) m.set(String(x.c), { c: String(x.c), t: String(x.t) });
+  });
+  return Array.from(m.values()).sort((x, y) => (x.c < y.c ? -1 : x.c > y.c ? 1 : 0));
+}
+function addTombs(list) {
+  if (!list || !list.length) return;
+  const now = new Date().toISOString();
+  store.set(SYNC_KEYS.tomb, mergeTombs(loadTombs(), list.filter(i => i && i.createdAt).map(i => ({ c: i.createdAt, t: now }))));
+}
+function markSettingsChanged() {
+  store.setRaw(SYNC_KEYS.setAt, new Date().toISOString());
+  scheduleSync(4000);
+}
+function byCreated(a, b) {
+  return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+/* Dạng gọn giống saveInvoices(): mỗi nội dung quy định BH chỉ lưu 1 lần */
+function compactInvoices(list) {
+  const terms = [], ref = new Map();
+  const out = list.map(sanitizeInvoice).filter(Boolean).sort(byCreated).map(inv => {
+    const o = Object.assign({}, inv);
+    delete o.terms;
+    if (!o.vatRate) { delete o.vatRate; delete o.vat; }
+    let k = ref.get(inv.terms || '');
+    if (k === undefined) { k = terms.length; terms.push(inv.terms || ''); ref.set(inv.terms || '', k); }
+    o.tref = k;
+    return o;
+  });
+  return { terms, list: out };
+}
+function expandInvoices(d) {
+  if (!d || !Array.isArray(d.list)) return [];
+  const tl = Array.isArray(d.terms) ? d.terms : [];
+  return d.list.map(x => (x && x.terms == null && x.tref != null) ? Object.assign({}, x, { terms: tl[x.tref] != null ? tl[x.tref] : '' }) : x)
+    .map(sanitizeInvoice).filter(Boolean);
+}
+/* Gộp nhiều danh sách → 1 danh sách (theo createdAt), bỏ đơn đã xóa, sửa mã trùng */
+function syncMergeInvoices(lists, tombs) {
+  const m = new Map();
+  lists.forEach(list => (list || []).forEach(x => {
+    const inv = sanitizeInvoice(x);
+    if (!inv) return;
+    const cur = m.get(inv.createdAt);
+    if (!cur || inv.updatedAt > cur.updatedAt ||
+      (inv.updatedAt === cur.updatedAt && JSON.stringify(inv) > JSON.stringify(cur))) m.set(inv.createdAt, inv);
+  }));
+  (tombs || []).forEach(t => { const inv = m.get(t.c); if (inv && t.t >= inv.updatedAt) m.delete(t.c); });
+  const arr = Array.from(m.values()).sort(byCreated);
+  const used = new Set(), out = [], dupes = [];
+  arr.forEach(inv => { if (!used.has(inv.id)) { used.add(inv.id); out.push(inv); } else dupes.push(inv); });
+  dupes.forEach(inv => {
+    const mm = /^(.*-)(\d+)$/.exec(inv.id);
+    let nid;
+    if (mm) {
+      let max = 0;
+      used.forEach(k => { if (k.indexOf(mm[1]) === 0) { const n = parseInt(k.slice(mm[1].length), 10); if (n > max) max = n; } });
+      nid = mm[1] + pad(max + 1);
+    } else { let k = 2; while (used.has(inv.id + '-' + k)) k++; nid = inv.id + '-' + k; }
+    used.add(nid);
+    out.push(Object.assign({}, inv, { id: nid }));
+  });
+  return { list: out, renamed: dupes.length };
+}
+function syncPayload(invoices, tombs, settingsAt) {
+  return {
+    app: BACKUP_APP_ID, v: 1,
+    invoices: compactInvoices(invoices),
+    deleted: tombs,
+    settingsAt: settingsAt || '',
+    settings: state.settings,
+    qr: { qr1: store.getRaw(LS_KEYS.qr1) || null, qr2: store.getRaw(LS_KEYS.qr2) || null }
+  };
+}
+
+/* ---------- GitHub API (fetch thuần, không thư viện) ---------- */
+function utf8ToB64(s) {
+  const b = new TextEncoder().encode(s);
+  let bin = '';
+  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function b64ToUtf8(s) {
+  const bin = atob(String(s).replace(/\s/g, ''));
+  const b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(b);
+}
+function ghErr(status, msg) { const e = new Error(msg || ('HTTP ' + status)); e.status = status; return e; }
+function ghFetch(cfg, path, opts) {
+  opts = opts || {};
+  return fetch('https://api.github.com/repos/' + cfg.repo + path, {
+    method: opts.method || 'GET',
+    cache: 'no-store',
+    headers: Object.assign({
+      'Authorization': 'Bearer ' + cfg.token,
+      'Accept': opts.accept || 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    }, opts.body ? { 'Content-Type': 'application/json' } : {}),
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+}
+async function ghRead(cfg) {
+  const r = await ghFetch(cfg, '/contents/' + SYNC_FILE);
+  if (r.status === 404) return { sha: null, data: null };
+  if (!r.ok) throw ghErr(r.status);
+  const j = await r.json();
+  let text;
+  if (j.encoding === 'base64' && j.content) text = b64ToUtf8(j.content);
+  else { /* file > 1MB: API không trả nội dung → tải dạng raw */
+    const r2 = await ghFetch(cfg, '/contents/' + SYNC_FILE, { accept: 'application/vnd.github.raw' });
+    if (!r2.ok) throw ghErr(r2.status);
+    text = await r2.text();
+  }
+  let data = null;
+  try { data = JSON.parse(String(text).replace(/^\s+/, '')); } catch (e) { data = null; }
+  return { sha: j.sha, data: data && data.app === BACKUP_APP_ID ? data : null };
+}
+async function ghWrite(cfg, payload, sha) {
+  const body = { message: 'Đồng bộ ' + new Date().toISOString(), content: utf8ToB64(JSON.stringify(Object.assign({ savedAt: new Date().toISOString() }, payload))) };
+  if (sha) body.sha = sha;
+  const r = await ghFetch(cfg, '/contents/' + SYNC_FILE, { method: 'PUT', body });
+  if (r.ok) return true;
+  if (r.status === 409 || r.status === 422) return false; /* máy khác vừa ghi → đọc lại và gộp lại */
+  throw ghErr(r.status);
+}
+function syncErrText(e, cfg) {
+  const s = e && e.status;
+  if (s === 401) return 'Token sai hoặc đã hết hạn. Tạo token mới rồi nhập lại.';
+  if (s === 403) return 'Token chưa có quyền ghi vào kho (cần quyền Contents: Read and write) hoặc GitHub đang giới hạn tạm thời.';
+  if (s === 404) return 'Không tìm thấy kho "' + (cfg ? cfg.repo : '') + '" — sai tên kho, hoặc token chưa được cấp quyền vào kho này.';
+  if (e && e.message === 'conflict') return 'Nhiều máy đang ghi cùng lúc, sẽ tự thử lại.';
+  if (e && e.name === 'TypeError') return 'Không kết nối được GitHub (kiểm tra mạng). Sẽ tự thử lại.';
+  return 'Lỗi đồng bộ: ' + (e && e.message ? e.message : String(e));
+}
+
+/* ---------- Áp dữ liệu đã gộp vào máy này ---------- */
+function applySynced(list, tombs, rd, editingCreated) {
+  sync.applying = true;
+  let changed = false, added = 0;
+  try {
+    const curTxt = JSON.stringify(compactInvoices(state.invoices));
+    const newTxt = JSON.stringify(compactInvoices(list));
+    if (curTxt !== newTxt) {
+      const had = new Set(state.invoices.map(i => i.createdAt));
+      added = list.filter(i => !had.has(i.createdAt)).length;
+      state.invoices = list.slice();
+      saveInvoices();
+      changed = true;
+    }
+    store.set(SYNC_KEYS.tomb, tombs);
+    if (editingCreated) {
+      const e = state.invoices.find(x => x.createdAt === editingCreated);
+      const nid = e ? e.id : null;
+      if (nid !== state.editingId) { state.editingId = nid; saveDraft(); changed = true; }
+    }
+    if (rd) {
+      syncTrack = false;
+      state.settings = normalizeSettings(rd.settings);
+      store.set(LS_KEYS.settings, state.settings);
+      [1, 2].forEach(slot => {
+        const v = rd.qr ? rd.qr['qr' + slot] : null;
+        if (typeof v === 'string' && /^data:image\//.test(v)) store.setRaw(qrKey(slot), v);
+        else store.remove(qrKey(slot));
+      });
+      store.setRaw(SYNC_KEYS.setAt, rd.settingsAt || '');
+      syncTrack = true;
+      renderSettings();
+      renderQuick();
+      loadQrImages();
+    }
+    if (changed) {
+      renderHistory();
+      renderIdAndBanner();
+      if (added) toast('☁️ Nhận ' + added + ' đơn mới từ máy khác');
+    }
+  } finally { sync.applying = false; syncTrack = true; }
+}
+
+async function syncNow(manual) {
+  const cfg = syncCfg();
+  if (!cfg) { setSyncState('off'); return false; }
+  if (sync.busy) { sync.again = true; return false; }
+  if (navigator.onLine === false) { setSyncState('offline'); return false; }
+  sync.busy = true;
+  setSyncState('busy');
+  try {
+    let done = false;
+    for (let attempt = 0; attempt < 4 && !done; attempt++) {
+      const remote = await ghRead(cfg);
+      const rd = remote.data;
+      const tombs = mergeTombs(loadTombs(), rd && Array.isArray(rd.deleted) ? rd.deleted : []);
+      const editInv = state.editingId ? state.invoices.find(x => x.id === state.editingId) : null;
+      const merged = syncMergeInvoices([state.invoices, rd ? expandInvoices(rd.invoices) : []], tombs);
+      /* Cài Đặt: máy chưa từng sửa Cài Đặt từ khi bật đồng bộ (localAt rỗng) thì nhận của kho */
+      const localAt = store.getRaw(SYNC_KEYS.setAt) || '';
+      const remoteAt = rd && rd.settingsAt ? String(rd.settingsAt) : '';
+      const useRemote = !!(rd && rd.settings && (localAt === '' || remoteAt > localAt));
+      applySynced(merged.list, tombs, useRemote ? rd : null, editInv ? editInv.createdAt : null);
+      let at = useRemote ? remoteAt : localAt;
+      if (!at) { at = new Date().toISOString(); store.setRaw(SYNC_KEYS.setAt, at); }
+      const payload = syncPayload(state.invoices, tombs, at);
+      let remoteTxt = null;
+      if (rd) { const c = Object.assign({}, rd); delete c.savedAt; remoteTxt = JSON.stringify(c); }
+      if (JSON.stringify(payload) === remoteTxt) { done = true; break; }
+      done = await ghWrite(cfg, payload, remote.sha);
+    }
+    if (!done) throw new Error('conflict');
+    store.setRaw(SYNC_KEYS.last, new Date().toISOString());
+    sync.err = '';
+    setSyncState('ok');
+    return true;
+  } catch (e) {
+    console.error('sync', e);
+    sync.err = syncErrText(e, cfg);
+    setSyncState('error');
+    if (manual) uiAlert('Chưa đồng bộ được', sync.err);
+    return false;
+  } finally {
+    sync.busy = false;
+    if (sync.again) { sync.again = false; scheduleSync(800); }
+  }
+}
+function scheduleSync(ms) {
+  if (!syncCfg()) return;
+  clearTimeout(sync.timer);
+  sync.timer = setTimeout(() => syncNow(false), ms == null ? 2000 : ms);
+}
+function setSyncState(st) {
+  sync.state = st;
+  renderSyncCard();
+}
+function renderSyncCard() {
+  const info = $('#syncInfo');
+  if (!info) return;
+  const cfg = syncCfg();
+  $('#syncSetup').hidden = !!cfg;
+  $('#syncOnBox').hidden = !cfg;
+  if (!cfg) {
+    info.innerHTML = 'Chưa bật. Dữ liệu chỉ nằm trên máy này.';
+    return;
+  }
+  const last = store.getRaw(SYNC_KEYS.last);
+  const lastTxt = last ? 'lần cuối ' + esc(formatDateTime(last)) : 'chưa đồng bộ lần nào';
+  let line;
+  if (sync.state === 'busy') line = '⏳ Đang đồng bộ…';
+  else if (sync.state === 'error') line = '⚠️ ' + esc(sync.err);
+  else if (sync.state === 'offline') line = '📴 Đang mất mạng — có mạng lại sẽ tự đồng bộ.';
+  else line = '☁️ Đã bật đồng bộ · ' + lastTxt;
+  info.innerHTML = line + '<br>Kho: <b>' + esc(cfg.repo) + '</b> · ' + state.invoices.length + ' hóa đơn';
+}
+async function enableSync() {
+  const repo = $('#syncRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+  const token = $('#syncToken').value.trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { uiAlert('Tên kho chưa đúng', 'Nhập dạng tên-tài-khoản/tên-kho, ví dụ: hoapro89/hoa-don-data'); return; }
+  if (token.length < 20) { uiAlert('Thiếu token', 'Dán mã token GitHub (bắt đầu bằng github_pat_ …) vào ô Mã truy cập.'); return; }
+  const cfg = { repo, token };
+  const btn = $('#btnSyncOn');
+  btn.disabled = true;
+  try {
+    const r = await ghFetch(cfg, '');
+    if (!r.ok) throw ghErr(r.status);
+    const j = await r.json();
+    if (j && j.private === false) {
+      const go = await uiConfirm('Kho đang để Công khai', 'Kho "' + repo + '" là Public: ai cũng xem được tên, SĐT khách. Nên đổi kho sang Private rồi mới bật. Vẫn tiếp tục?', 'Vẫn bật', true);
+      if (!go) return;
+    }
+  } catch (e) {
+    uiAlert('Chưa kết nối được', syncErrText(e, cfg));
+    return;
+  } finally { btn.disabled = false; }
+  store.set(SYNC_KEYS.cfg, cfg);
+  $('#syncToken').value = '';
+  const before = state.invoices.length;
+  const ok = await syncNow(true);
+  if (ok) uiAlert('Đã bật đồng bộ', 'Trước khi bật, máy này có ' + before + ' hóa đơn. Sau khi gộp với kho, máy này hiện có ' + state.invoices.length + ' hóa đơn. Từ giờ app tự đồng bộ khi lưu/xóa đơn, khi mở app và mỗi 45 giây.');
+}
+async function disableSync() {
+  const ok = await uiConfirm('Tắt đồng bộ trên máy này?', 'Hóa đơn trên máy vẫn giữ nguyên. Dữ liệu trên kho GitHub không bị xóa. Muốn bật lại phải nhập lại token.', 'Tắt đồng bộ', true);
+  if (!ok) return;
+  store.remove(SYNC_KEYS.cfg);
+  clearTimeout(sync.timer);
+  setSyncState('off');
+}
+function syncInit() {
+  $('#btnSyncOn').addEventListener('click', enableSync);
+  $('#btnSyncNow').addEventListener('click', () => syncNow(true));
+  $('#btnSyncOff').addEventListener('click', disableSync);
+  window.addEventListener('online', () => scheduleSync(500));
+  window.addEventListener('offline', () => { if (syncCfg()) setSyncState('offline'); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(300); });
+  window.addEventListener('pageshow', e => { if (e.persisted) scheduleSync(300); });
+  setInterval(() => { if (document.visibilityState === 'visible' && !sync.busy) syncNow(false); }, SYNC_EVERY);
+  syncTrack = true;
+  renderSyncCard();
+  scheduleSync(600);
+}
+
 function init() {
   document.addEventListener('touchstart', () => { /* bật :active trên iOS */ }, { passive: true });
   checkCanvasFont();
@@ -3308,6 +3653,7 @@ function init() {
   loadQrImages();
   makeAppIcon();
   saveDraft();
+  syncInit();
   if (!store.ok) uiAlert('Không lưu được dữ liệu', 'Trình duyệt đang chặn bộ nhớ (localStorage) nên hóa đơn sẽ KHÔNG được lưu. Hãy tắt chế độ Duyệt web riêng tư rồi mở lại.');
   try {
     if (navigator.storage && navigator.storage.persist) {
