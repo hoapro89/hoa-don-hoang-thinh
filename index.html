@@ -4101,8 +4101,9 @@ function refreshStockUI() {
     const ss = stockOfQuick(b.dataset.qid);
     if (!ss.length) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('span'); el.className = 'qs'; b.appendChild(el); }
-    const s0 = ss[0], q = stockQty(s0);
-    el.textContent = 'Kho: ' + fmtQty(q) + (ss.length > 1 ? ' · +' + (ss.length - 1) : '');
+    /* mặt hàng chính của nút = mặt hàng gắn ít nút nhất (VD nút A32: “Camera A32”, không phải “Thẻ nhớ” bán kèm) */
+    const s0 = ss.slice().sort((a, b) => a.qids.length - b.qids.length || (a.id < b.id ? -1 : 1))[0], q = stockQty(s0);
+    el.textContent = 'Kho: ' + fmtQty(q) + (ss.length > 1 ? ' · trừ kèm ' + ss.filter(x => x !== s0).map(x => shortName(x.name, 24) + ' (' + fmtQty(stockQty(x)) + ')').join(', ') : '');
     el.classList.toggle('low', q <= s0.min);
   });
   const d = $('#booksDot');
@@ -4642,6 +4643,11 @@ function stockDialog(sk) {
     const name = dlg.querySelector('#kName').value.trim();
     if (!name) { toast('Nhập tên mặt hàng'); return false; }
     const qids = $$('[data-q]', dlg).filter(c => c.checked).map(c => c.dataset.q);
+    if (qids.length > 3 && !dlg.dataset.okMany) {
+      dlg.dataset.okMany = '1';
+      toast('⚠️ Đang chọn ' + qids.length + ' nút: bán BẤT KỲ nút nào cũng trừ “' + name + '”. Thường chỉ chọn 1 nút đúng món này. Bấm lại để vẫn lưu.', 5000);
+      return false;
+    }
     const now = nowIso();
     const unit = dlg.querySelector('#kUnit').value.trim();
     const min = parseQty(dlg.querySelector('#kMin').value);
@@ -4706,7 +4712,7 @@ function moveDialog(sk) {
    - nút Cáp 6 cũ → "Cáp 6 Trong Nhà"; thêm nút "Cáp 6 Ngoài Trời" (giá tự nhập)
    - liên kết mặt hàng kho (tìm theo tên) với nút chọn nhanh để bán ra tự trừ kho.
    Chỉ THÊM liên kết, không xóa gì; chạy lại cũng không trùng (theo id). */
-const SETUP_REV = 2;
+const SETUP_REV = 3;
 /* Mỗi đợt (rev) chạy đúng 1 lần theo settings.setupRev; máy chưa chạy đợt trước sẽ chạy lần lượt. Chỉ THÊM, không xóa, không trùng (theo id). */
 function runSetupMigrations() {
   const S = state.settings;
@@ -4749,6 +4755,22 @@ function runSetupMigrations() {
   ];
   const now = nowIso();
   let booksChanged = false;
+  /* Đợt 3 (v2.0): mặt hàng bị gắn nhầm vào NHIỀU nút không liên quan (bán 1 camera trừ luôn dây, thẻ…)
+     → mặt hàng nhận ra được theo tên thì chỉ giữ đúng các nút của nó */
+  if (rev < 3) {
+    state.books.stock.forEach(sk => {
+      const n = fold(sk.name).replace(/\s+/g, ' ');
+      const want = [];
+      rules.forEach(r => { if (r[0](n)) r[1].forEach(id => { if (has(id) && want.indexOf(id) < 0) want.push(id); }); });
+      if (!want.length) return;
+      const extra = sk.qids.filter(id => want.indexOf(id) < 0);
+      if (!extra.length) return;
+      sk.qids = sk.qids.filter(id => want.indexOf(id) >= 0);
+      sk.u = nowIso();
+      booksChanged = true;
+      notes.push('Kho “' + sk.name + '”: bỏ liên kết nhầm với ' + extra.map(quickName).join(', '));
+    });
+  }
   state.books.stock.forEach(sk => {
     const n = fold(sk.name).replace(/\s+/g, ' ');
     const add = [];
