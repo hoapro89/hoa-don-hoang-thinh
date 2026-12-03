@@ -387,6 +387,13 @@ body[data-tab="create"] .snack{bottom:calc(var(--tabbar-h) + var(--actionbar-h) 
 .profit b.neg{color:var(--red)}
 .profit b.na{color:var(--text3);font-weight:600;font-size:14.5px}
 body.nocost .costrow,body.nocost .cost-only{display:none!important}
+/* v2.0: điện thoại của thợ — chỉ được lập đơn, không thấy giá vốn / tiền lời / sổ sách */
+.wk-only{display:none}
+body.worker .wk-only{display:block}
+body.worker .costrow,body.worker .cost-only,body.worker #btnCostToggle,body.worker #tabbar [data-tab="books"],body.worker .go,body.worker .stat.link .go,body.worker [data-dact="collect"],body.worker #backupBanner,body.worker #hStats,body.worker #tabDot,body.worker .qs{display:none!important}
+body.worker #view-settings>*:not(.vhead):not(.wk-only):not(.ver){display:none!important}
+body.worker #view-settings .vhead .saved{display:none!important}
+.month-h.inbox-h{color:var(--orange)}
 .sec .linkbtn{padding:0 2px;min-height:0;font-size:13px;font-weight:700;text-transform:none;letter-spacing:0}
 .sec .sec-r{display:flex;align-items:baseline;gap:12px}
 .pay{margin-top:12px;padding:12px;border-radius:14px;background:var(--card);border:1.5px solid var(--sep)}
@@ -595,7 +602,7 @@ body.nocost .costrow,body.nocost .cost-only{display:none!important}
 <section class="view" id="view-history" aria-label="Lịch sử và bảo hành">
   <div class="vhead">
     <div>
-      <h1>Lịch Sử &amp; BH</h1>
+      <h1 id="histTitle">Lịch Sử &amp; BH</h1>
       <div class="sub" id="histSub"></div>
     </div>
   </div>
@@ -772,6 +779,37 @@ body.nocost .costrow,body.nocost .cost-only{display:none!important}
   </div>
   <p class="set-note">Bật trên cả máy tính và iPhone với <b>cùng một kho</b>: đơn tạo/sửa/xóa ở máy này sẽ tự sang máy kia (cần có mạng; mất mạng vẫn lên đơn bình thường, có mạng lại tự gửi). Cài Đặt và ảnh QR cũng được đồng bộ. Token chỉ lưu trên máy này, không nằm trong file app.</p>
 
+  <div class="sec">👷 Thợ gửi đơn (điện thoại thợ)</div>
+  <div class="card">
+    <div class="backup-info" id="inboxInfo" style="margin-top:0"></div>
+    <div id="inboxSetup">
+      <button type="button" class="btn primary block" id="btnInboxOn" style="margin-top:12px">📋 Dán mã thợ &amp; bật nhận đơn</button>
+      <label class="field" style="margin-top:12px"><span>Kho của thợ (GitHub, riêng tư)</span><input id="inboxRepo" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="hoapro89/hoa-don-tho"></label>
+      <label class="field"><span>Mã thợ (token kho thợ)</span><input id="inboxToken" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></label>
+    </div>
+    <div id="inboxOn" hidden>
+      <button type="button" class="btn primary block" id="btnInboxNow" style="margin-top:12px">Kiểm tra đơn thợ ngay</button>
+      <button type="button" class="linkbtn" id="btnInboxOff">Tắt nhận đơn thợ trên máy này</button>
+    </div>
+  </div>
+  <p class="set-note">Thợ lập đơn trên điện thoại của thợ → đơn hiện ở <b>Lịch Sử › 📥 Chờ duyệt</b>. Anh bấm vào đơn → <b>Duyệt vào sổ</b> (tự điền giá vốn theo nút chọn nhanh, trừ kho) hoặc <b>Từ chối</b>. Kho thợ là kho RIÊNG: máy thợ không bao giờ thấy giá vốn, tiền lời, sổ sách của anh.</p>
+
+  <div class="sec">Đây là điện thoại của thợ?</div>
+  <div class="card">
+    <label class="field" style="margin-top:0"><span>Tên thợ dùng máy này</span><input id="wkName" type="text" autocomplete="off" placeholder="VD: Tuấn"></label>
+    <label class="field"><span>Mã thợ (chủ tiệm gửi qua Zalo)</span><input id="wkToken" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <button type="button" class="btn tinted block" id="btnWorkerOn">📋 Dán mã thợ &amp; bật chế độ thợ</button>
+  </div>
+  <p class="set-note">CHỈ bật trên điện thoại của thợ. Bật xong máy này chỉ còn lập đơn & gửi hóa đơn cho khách, không xem được giá vốn, tiền lời, sổ sách.</p>
+
+  <div class="sec wk-only">👷 Chế độ thợ</div>
+  <div class="card wk-only">
+    <div class="backup-info" id="workerInfo" style="margin-top:0"></div>
+    <button type="button" class="btn primary block" id="btnWorkerNow" style="margin-top:12px">Gửi đơn cho chủ tiệm ngay</button>
+    <button type="button" class="linkbtn" id="btnWorkerOff">Tắt chế độ thợ</button>
+  </div>
+  <p class="set-note wk-only">Lập đơn xong bấm <b>“Lưu &amp; Xuất Ảnh Gửi Khách”</b> như bình thường — app tự gửi đơn cho chủ tiệm khi có mạng. Mất mạng vẫn lập đơn được, có mạng lại tự gửi. Xem trạng thái ở tab <b>Đơn đã lập</b>: ⏳ chờ duyệt · ✓ chủ đã duyệt · ✕ bị từ chối.</p>
+
   <div class="sec">Sao lưu &amp; khôi phục</div>
   <div class="card">
     <button type="button" class="btn primary block" id="btnBackup">
@@ -910,7 +948,7 @@ body.nocost .costrow,body.nocost .cost-only{display:none!important}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '1.11';
+const APP_VERSION = '2.0';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -1992,7 +2030,8 @@ function sanitizeInvoice(x) {
     vatRate, vat,
     total,
     terms: x.terms != null ? str(x.terms) : '',
-    pays, pm, careAt, outLabor, outNote
+    pays, pm, careAt, outLabor, outNote,
+    by: str(x.by).slice(0, 40) /* v2.0: tên thợ lập đơn (đơn thợ gửi, chủ đã duyệt) */
   };
 }
 /* Bỏ các trường rỗng của v1.7 khi lưu (giá vốn chưa nhập, đơn đã trả đủ) → đơn cũ lưu giống hệt bản trước */
@@ -2002,6 +2041,7 @@ function packInvoiceFields(o, inv) {
   if (!o.pm) delete o.pm;
   if (!o.careAt) delete o.careAt;
   if (!o.outLabor) { delete o.outLabor; delete o.outNote; }
+  if (!o.by) delete o.by;
   o.items = inv.items.map(it => { if (it.cost != null) return it; const c = Object.assign({}, it); delete c.cost; return c; });
 }
 /* ---------- v1.7: giá vốn, lời, công nợ của 1 hóa đơn ---------- */
@@ -2078,6 +2118,7 @@ function saveInvoices() {
   });
   const ok = store.set(LS_KEYS.invoices, { v: 2, terms, list });
   if (!sync.applying) scheduleSync(2500);
+  if (isWorker()) scheduleInbox(1500);
   return ok;
 }
 
@@ -2163,7 +2204,8 @@ function invoicePrefix() {
   return (fold(state.settings.prefix).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'HT').slice(0, 6);
 }
 function nextInvoiceId(dateStr) {
-  const base = invoicePrefix() + '-' + String(dateStr).replace(/-/g, '') + '-';
+  const wc = workerCfg();
+  const base = invoicePrefix() + '-' + String(dateStr).replace(/-/g, '') + '-' + (wc ? wc.code : '');
   let max = 0;
   state.invoices.forEach(inv => {
     if (inv.id.indexOf(base) === 0) {
@@ -2869,7 +2911,7 @@ function histRowHTML(inv, today, m) {
   }
   return '<button type="button" class="hrow" data-id="' + esc(inv.id) + '">' +
     '<div class="m"><div class="n">' + nameHTML + '</div><div class="s">' + sub + '</div>' + ctx +
-    '<div class="badges">' + debtBadgeHTML(inv) + warrantyBadgeHTML(inv, today) + '</div></div>' +
+    '<div class="badges">' + (isWorker() ? workerBadgeHTML(inv) : (inv.by ? '<span class="badge none">👷 ' + esc(inv.by) + '</span>' : '')) + debtBadgeHTML(inv) + warrantyBadgeHTML(inv, today) + '</div></div>' +
     '<div class="r"><div class="t">' + fmtMoney(inv.total) + '</div><div class="d">' + ymdToDisplay(inv.date) + '</div></div>' +
   '</button>';
 }
@@ -2928,14 +2970,19 @@ function renderHistoryList() {
   renderStats(q);
   renderBackupBanner();
   const box = $('#hList');
-  if (!all.length) { box.innerHTML = emptyHTML('Chưa có hóa đơn nào', 'Hóa đơn sẽ tự lưu vào đây khi bạn bấm “Lưu & Xuất Ảnh Gửi Khách”.'); return; }
+  const pend = !isWorker() && inboxCfg() ? (wk.pending || []) : [];
+  if (state.histFilter === 'inbox' && !pend.length) state.histFilter = 'all';
+  if (!all.length && !pend.length) { box.innerHTML = emptyHTML('Chưa có hóa đơn nào', 'Hóa đơn sẽ tự lưu vào đây khi bạn bấm “Lưu & Xuất Ảnh Gửi Khách”.'); return; }
   const today = todayStr();
   renderHistFilter(q);
   if (q) { renderSearch(q, box, today); return; }
   const hf = state.histFilter;
+  if (hf === 'inbox') { box.innerHTML = '<div class="hlist">' + pend.map(x => pendingRowHTML(x, today)).join('') + '</div>'; return; }
   if (hf === 'care') { renderCareList(box, today); return; }
   const list = hf === 'debt' ? all.filter(i => debtOf(i) > 0) : hf === 'paid' ? all.filter(i => debtOf(i) === 0) : all;
+  const pre = hf === 'all' && pend.length ? '<div class="month-h inbox-h"><span>📥 Thợ gửi · chờ anh duyệt</span><span>' + pend.length + ' đơn</span></div><div class="hlist">' + pend.map(x => pendingRowHTML(x, today)).join('') + '</div>' : '';
   if (!list.length) {
+    if (pre) { box.innerHTML = pre; return; }
     box.innerHTML = emptyHTML(hf === 'debt' ? 'Không có khách nào đang nợ' : 'Chưa có đơn đã thanh toán', hf === 'debt' ? 'Tất cả hóa đơn đều đã được trả đủ tiền. 👍' : 'Bấm “Tất cả” để xem mọi hóa đơn.');
     return;
   }
@@ -2960,18 +3007,19 @@ function renderHistoryList() {
       '<div class="hlist">' + g.items.map(inv => histRowHTML(inv, today)).join('') + '</div>';
   });
   if (list.length > shown.length) html += '<button type="button" class="btn tinted block" id="hMore" style="margin-top:14px">Xem thêm (' + (list.length - shown.length) + ' đơn)</button>';
-  box.innerHTML = html;
+  box.innerHTML = pre + html;
 }
 /* v1.7: lọc Tất cả / Khách nợ / Đã thanh toán (chỉ khi không tìm kiếm) */
 function renderHistFilter(q) {
   const el = $('#hFilter');
-  if (q || !state.invoices.length) { el.hidden = true; return; }
+  const np = !isWorker() && inboxCfg() ? (wk.pending || []).length : 0;
+  if (q || (!state.invoices.length && !np)) { el.hidden = true; return; }
   let nd = 0, sd = 0, nc = 0;
   const today = todayStr();
   state.invoices.forEach(i => { const d = debtOf(i); if (d > 0) { nd++; sd += d; } const c = careInfo(i, today); if (c && !c.done) nc++; });
   el.hidden = false;
-  el.innerHTML = [['all', 'Tất cả'], ['care', '🔔 Sắp hết BH' + (nc ? ' (' + nc + ')' : '')], ['debt', 'Khách nợ' + (nd ? ' (' + nd + ' đơn · ' + fmtMoney(sd) + ')' : '')], ['paid', 'Đã thanh toán']]
-    .map(c => '<button type="button" class="chip' + (c[0] === 'debt' ? ' debt' : '') + (state.histFilter === c[0] ? ' on' : '') + '" data-hf="' + c[0] + '">' + esc(c[1]) + '</button>').join('');
+  el.innerHTML = [['all', 'Tất cả']].concat(np ? [['inbox', '📥 Chờ duyệt (' + np + ')']] : []).concat([['care', '🔔 Sắp hết BH' + (nc ? ' (' + nc + ')' : '')], ['debt', 'Khách nợ' + (nd ? ' (' + nd + ' đơn · ' + fmtMoney(sd) + ')' : '')], ['paid', 'Đã thanh toán']])
+    .map(c => '<button type="button" class="chip' + (c[0] === 'debt' || c[0] === 'inbox' ? ' debt' : '') + (state.histFilter === c[0] ? ' on' : '') + '" data-hf="' + c[0] + '">' + esc(c[1]) + '</button>').join('');
 }
 /* v1.8: danh sách khách sắp hết / vừa hết bảo hành — cần gọi chào */
 function renderCareList(box, today) {
@@ -3051,6 +3099,11 @@ function openDetail(id) {
       '<div class="kv total"><span>Tổng cộng</span><b>' + fmtMoney(inv.total) + '</b></div>' +
       '<div class="words" style="padding:0">Bằng chữ: ' + esc(moneyToWords(inv.total)) + '.</div>' +
     '</div>' + detailCareHTML(inv) + detailPayHTML(inv) + detailCostHTML(inv);
+  const locked = isWorker() && workerStatusOf(inv) === 'ok';
+  $('#dtEdit').hidden = locked;
+  $('#dtDelete').hidden = locked;
+  if (isWorker()) $('#dtBody').insertAdjacentHTML('afterbegin', '<div class="badges" style="justify-content:center;margin:0 0 10px">' + workerBadgeHTML(inv) + '</div>');
+  if (!isWorker() && inv.by) $('#dtBody').insertAdjacentHTML('afterbegin', '<div class="badges" style="justify-content:center;margin:0 0 10px"><span class="badge none">👷 Thợ ' + esc(inv.by) + ' lập đơn</span></div>');
   openSheet('#sheetDetail');
   $('#dtBody').scrollTop = 0;
 }
@@ -3232,6 +3285,7 @@ function remindDebt(id) {
   toast('Đã chép tin nhắc nợ — mở Zalo rồi nhấn giữ ô chat → Dán', 3600);
 }
 async function loadInvoiceForEdit(id) {
+  { const wi = state.invoices.find(x => x.id === id); if (wi && isWorker() && workerStatusOf(wi) === 'ok') { uiAlert('Đơn đã được duyệt', 'Chủ tiệm đã duyệt đơn này nên không sửa được nữa. Cần sửa thì báo chủ tiệm.'); return; } }
   const inv = state.invoices.find(x => x.id === id);
   if (!inv) return;
   if (state.editingId !== id && formHasContent()) {
@@ -3262,6 +3316,7 @@ async function loadInvoiceForEdit(id) {
   toast('Đang sửa đơn ' + inv.id);
 }
 async function deleteInvoice(id) {
+  { const wi = state.invoices.find(x => x.id === id); if (wi && isWorker() && workerStatusOf(wi) === 'ok') { uiAlert('Đơn đã được duyệt', 'Chủ tiệm đã duyệt đơn này nên không xóa được.'); return; } }
   const inv = state.invoices.find(x => x.id === id);
   if (!inv) return;
   const ok = await uiConfirm('Xóa hóa đơn này?', 'Đơn ' + id + ' – ' + (inv.customer.name || 'Khách lẻ') + ' (' + fmtMoney(inv.total) + ') sẽ bị xóa vĩnh viễn khỏi máy, kể cả dữ liệu bảo hành.', 'Xóa đơn', true);
@@ -3312,7 +3367,7 @@ function setupHistory() {
     state.histLimit = 60;
     renderHistory();
   });
-  $('#hStats').addEventListener('click', e => { const s2 = e.target.closest('[data-ym]'); if (s2) openBooks(s2.dataset.ym, 'report'); });
+  $('#hStats').addEventListener('click', e => { if (isWorker()) return; const s2 = e.target.closest('[data-ym]'); if (s2) openBooks(s2.dataset.ym, 'report'); });
   $('#dtBody').addEventListener('input', e => { if (e.target.dataset && (e.target.dataset.ci != null || e.target.dataset.ol)) onDetailCostInput(e.target); });
   $('#dtBody').addEventListener('focusout', e => { if (e.target.dataset && (e.target.dataset.ci != null || e.target.dataset.ol)) flushDetailCost(); });
   $('#dtBody').addEventListener('click', e => {
@@ -3327,8 +3382,9 @@ function setupHistory() {
   $('#hList').addEventListener('click', e => {
     if (e.target.closest('#hMore')) { state.histLimit += 60; renderHistory(); return; }
     const mh = e.target.closest('.month-h[data-ym]');
-    if (mh) { openBooks(mh.dataset.ym, 'report'); return; }
+    if (mh) { if (!isWorker()) openBooks(mh.dataset.ym, 'report'); return; }
     const row = e.target.closest('.hrow');
+    if (row && row.dataset.inbox) { inboxDialog(row.dataset.inbox); return; }
     if (row) openDetail(row.dataset.id);
   });
   $('#btnBackupNow').addEventListener('click', () => doBackup(false));
@@ -3942,10 +3998,11 @@ function sanBooks(b) {
     wages: arr(b.wages).map(sanWage).filter(Boolean).sort(byId),
     expenses: arr(b.expenses).map(sanExpense).filter(Boolean).sort(byId),
     stock: arr(b.stock).map(sanStock).filter(Boolean).sort(byId),
-    moves: arr(b.moves).map(sanMove).filter(Boolean).sort(byId)
+    moves: arr(b.moves).map(sanMove).filter(Boolean).sort(byId),
+    inboxRej: arr(b.inboxRej).filter(x => x && /^r_/.test(str(x.id))).map(x => ({ id: str(x.id), u: str(x.u) })).sort(byId) /* v2.0: đơn thợ bị từ chối */
   };
 }
-function bookAll(b) { return [].concat(b.workers, b.wages, b.expenses, b.stock, b.moves); }
+function bookAll(b) { return [].concat(b.workers, b.wages, b.expenses, b.stock, b.moves, b.inboxRej); }
 /* Gộp sổ sách của 2 nơi (máy này + kho / file sao lưu): theo id, bản sửa sau (u) thắng, bỏ mục có bia mộ */
 function mergeBooks(a, b, tombs) {
   a = sanBooks(a); b = sanBooks(b);
@@ -3961,7 +4018,7 @@ function mergeBooks(a, b, tombs) {
     });
     return Array.from(m.values()).filter(e => { const t = tm.get(e.id); return !(t && t >= e.u); }).sort(byId);
   };
-  const out = { workers: one(a.workers, b.workers), wages: one(a.wages, b.wages), expenses: one(a.expenses, b.expenses), stock: one(a.stock, b.stock), moves: one(a.moves, b.moves) };
+  const out = { workers: one(a.workers, b.workers), wages: one(a.wages, b.wages), expenses: one(a.expenses, b.expenses), stock: one(a.stock, b.stock), moves: one(a.moves, b.moves), inboxRej: one(a.inboxRej, b.inboxRej) };
   /* 1 thợ chỉ có 1 dòng lương mỗi thứ 7 (2 máy cùng nhập khi chưa kịp đồng bộ → giữ bản sửa sau) */
   const best = new Map();
   out.wages.forEach(w => { const k = w.sat + '|' + w.wk; const c = best.get(k); if (!c || w.u > c.u || (w.u === c.u && w.id > c.id)) best.set(k, w); });
@@ -3971,7 +4028,9 @@ function mergeBooks(a, b, tombs) {
 function loadBooks() { return sanBooks(store.get(LS_KEYS.books, null)); }
 function saveBooks() {
   state.books = sanBooks(state.books);
-  const ok = store.set(LS_KEYS.books, Object.assign({ v: 1 }, state.books));
+  const sv = Object.assign({ v: 1 }, state.books);
+  if (!sv.inboxRej.length) delete sv.inboxRej;
+  const ok = store.set(LS_KEYS.books, sv);
   if (!sync.applying) scheduleSync(2500);
   return ok;
 }
@@ -5279,9 +5338,354 @@ function syncInit() {
   scheduleSync(600);
 }
 
+/* =========================================================
+   5c. THỢ DÙNG APP (v2.0) — máy Android của thợ chỉ được NHẬP đơn bán hàng
+   - Kho GitHub RIÊNG cho thợ (mặc định hoapro89/hoa-don-tho), token chỉ có quyền kho này.
+     Máy thợ KHÔNG BAO GIỜ tải dữ liệu của chủ (giá vốn, tiền lời, sổ sách, kho) về.
+   - config.json (chủ ghi): thông tin tiệm, nút chọn nhanh KHÔNG có giá vốn, ảnh QR,
+     status {createdAt: 'ok' (đã duyệt) | 'rej' (từ chối)}.
+   - tho-<MÃ>.json (mỗi thợ ghi 1 file): các đơn thợ đã lập.
+   - Máy chủ: đơn thợ nằm ở "Chờ duyệt" → Duyệt (vào sổ, tự điền giá vốn theo nút, trừ kho) / Từ chối.
+   ========================================================= */
+const WK_KEYS = { worker: 'htbh_worker_v1', inbox: 'htbh_inbox_cfg_v1', inboxCache: 'htbh_inbox_cache_v1' };
+const WK_REPO_DEFAULT = 'hoapro89/hoa-don-tho';
+const wk = { busy: false, timer: null, err: '', last: '', pending: [], pendingAll: [], status: {}, files: 0 };
+
+function workerCfg() { const c = store.get(WK_KEYS.worker, null); return c && c.token && c.repo && c.code ? c : null; }
+function inboxCfg() { const c = store.get(WK_KEYS.inbox, null); return c && c.token && c.repo ? c : null; }
+function isWorker() { return !!workerCfg(); }
+function workerCode(name) { return (asciiSlug(name, 12).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'THO').slice(0, 8); }
+
+/* ---------- GitHub: đọc / ghi 1 file JSON bất kỳ trong kho ---------- */
+async function ghGetJson(cfg, path) {
+  const r = await ghFetch(cfg, '/contents/' + encodeURIComponent(path));
+  if (r.status === 404) return { sha: null, data: null };
+  if (!r.ok) throw ghErr(r.status);
+  const j = await r.json();
+  let text;
+  if (j.encoding === 'base64' && j.content) text = b64ToUtf8(j.content);
+  else {
+    const r2 = await ghFetch(cfg, '/contents/' + encodeURIComponent(path), { accept: 'application/vnd.github.raw' });
+    if (!r2.ok) throw ghErr(r2.status);
+    text = await r2.text();
+  }
+  let data = null;
+  try { data = JSON.parse(String(text).replace(/^\s+/, '')); } catch (e) { data = null; }
+  return { sha: j.sha, data: data && data.app === BACKUP_APP_ID ? data : null };
+}
+async function ghPutJson(cfg, path, obj, sha) {
+  const body = { message: 'Cập nhật ' + path + ' ' + nowIso(), content: utf8ToB64(JSON.stringify(Object.assign({ savedAt: nowIso() }, obj))) };
+  if (sha) body.sha = sha;
+  const r = await ghFetch(cfg, '/contents/' + encodeURIComponent(path), { method: 'PUT', body });
+  if (r.ok) return true;
+  if (r.status === 409 || r.status === 422) return false;
+  throw ghErr(r.status);
+}
+function sameJson(a, b) {
+  if (!a || !b) return false;
+  const x = Object.assign({}, a), y = Object.assign({}, b);
+  delete x.savedAt; delete y.savedAt;
+  return JSON.stringify(x) === JSON.stringify(y);
+}
+
+/* ---------- Máy CHỦ: ghi config cho thợ, nhận đơn thợ ---------- */
+function buildWorkerConfig() {
+  const S = state.settings;
+  const shop = {};
+  Object.keys(DEFAULT_SETTINGS).forEach(k => { if (k !== 'quick' && SETTINGS_NON_TEXT.indexOf(k) < 0) shop[k] = S[k]; });
+  shop.vatRate = S.vatRate;
+  const quick = S.quick.map(q => ({ id: q.id, name: q.name, unit: q.unit, qty: q.qty, price: q.price, warranty: q.warranty })); /* KHÔNG gửi giá vốn */
+  const status = {};
+  const tomb = new Set(loadTombs().map(t => t.c));
+  const rej = new Set(state.books.inboxRej.map(x => x.id.slice(2)));
+  const mine = new Map(state.invoices.map(i => [i.createdAt, i]));
+  (wk.pendingAll || []).forEach(x => {
+    const c = x.inv.createdAt;
+    if (mine.has(c) || tomb.has(c)) status[c] = 'ok';
+    else if (rej.has(c)) status[c] = 'rej';
+  });
+  return { app: BACKUP_APP_ID, v: 1, kind: 'worker-config', shop, quick, qr: { qr1: store.getRaw(LS_KEYS.qr1) || null, qr2: store.getRaw(LS_KEYS.qr2) || null }, status };
+}
+function computePending() {
+  const mine = new Set(state.invoices.map(i => i.createdAt));
+  const tomb = new Set(loadTombs().map(t => t.c));
+  const rej = new Set(state.books.inboxRej.map(x => x.id.slice(2)));
+  wk.pending = (wk.pendingAll || []).filter(x => !mine.has(x.inv.createdAt) && !tomb.has(x.inv.createdAt) && !rej.has(x.inv.createdAt))
+    .sort((a, b) => b.inv.createdAt.localeCompare(a.inv.createdAt));
+}
+function loadInboxCache() {
+  const c = store.get(WK_KEYS.inboxCache, null);
+  wk.pendingAll = c && Array.isArray(c.list) ? c.list.map(x => ({ worker: str(x.worker), code: str(x.code), inv: sanitizeInvoice(x.inv) })).filter(x => x.inv) : [];
+  computePending();
+}
+async function inboxSync(manual) {
+  const cfg = inboxCfg();
+  if (!cfg || wk.busy) return false;
+  if (navigator.onLine === false) return false;
+  wk.busy = true;
+  try {
+    const r = await ghFetch(cfg, '/contents/');
+    if (!r.ok) throw ghErr(r.status);
+    const files = (await r.json()).filter(f => f && f.type === 'file' && /^tho-[A-Z0-9]+\.json$/.test(f.name));
+    const all = [];
+    for (const f of files) {
+      const g = await ghGetJson(cfg, f.name);
+      const d = g.data;
+      if (!d || !Array.isArray(d.invoices)) continue;
+      d.invoices.map(sanitizeInvoice).filter(Boolean).forEach(inv => all.push({ worker: str(d.name) || f.name.slice(4, -5), code: str(d.code), inv }));
+    }
+    const before = new Set((wk.pending || []).map(x => x.inv.createdAt));
+    wk.pendingAll = all;
+    store.set(WK_KEYS.inboxCache, { list: all });
+    computePending();
+    const fresh = wk.pending.filter(x => !before.has(x.inv.createdAt));
+    /* ghi config.json cho máy thợ (chỉ khi khác) */
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const cur = await ghGetJson(cfg, 'config.json');
+      const want = buildWorkerConfig();
+      if (sameJson(cur.data, want)) break;
+      if (await ghPutJson(cfg, 'config.json', want, cur.sha)) break;
+    }
+    wk.files = files.length;
+    wk.err = '';
+    wk.last = nowIso();
+    renderInboxCard();
+    renderHistory();
+    if (fresh.length && !manual) toast('📥 Thợ gửi ' + fresh.length + ' đơn mới — vào Lịch Sử › Chờ duyệt', 3500);
+    if (manual) toast('✓ Đã kiểm tra đơn thợ · ' + wk.pending.length + ' đơn chờ duyệt');
+    return true;
+  } catch (e) {
+    console.error('inbox', e);
+    wk.err = syncErrText(e, cfg);
+    renderInboxCard();
+    if (manual) uiAlert('Chưa nhận được đơn thợ', wk.err);
+    return false;
+  } finally { wk.busy = false; }
+}
+function scheduleInbox(ms) {
+  if (!inboxCfg() && !workerCfg()) return;
+  clearTimeout(wk.timer);
+  wk.timer = setTimeout(() => { if (isWorker()) workerSync(false); else inboxSync(false); }, ms == null ? 2000 : ms);
+}
+function approveWorkerInvoice(createdAt) {
+  const x = (wk.pending || []).find(p => p.inv.createdAt === createdAt);
+  if (!x) return;
+  const qc = new Map(state.settings.quick.map(q => [q.id, q.cost]));
+  const items = x.inv.items.map(it => Object.assign({}, it, { cost: it.cost != null ? it.cost : (it.qid && qc.get(it.qid) != null ? qc.get(it.qid) : null) }));
+  let id = x.inv.id;
+  if (state.invoices.some(i => i.id === id)) id = id + 'B';
+  const inv = sanitizeInvoice(Object.assign({}, x.inv, { id, items, by: x.worker, updatedAt: nowIso() }));
+  state.invoices.push(inv);
+  saveInvoices();
+  computePending();
+  renderHistory();
+  scheduleInbox(1500);
+  toast('✓ Đã duyệt đơn của ' + x.worker + ' vào sổ');
+  openDetail(inv.id);
+}
+function rejectWorkerInvoice(createdAt) {
+  state.books.inboxRej.push({ id: 'r_' + createdAt, u: nowIso() });
+  saveBooks();
+  computePending();
+  renderHistory();
+  scheduleInbox(1500);
+  toast('Đã từ chối đơn — thợ sẽ thấy “Bị từ chối”');
+}
+function inboxDialog(createdAt) {
+  const x = (wk.pending || []).find(p => p.inv.createdAt === createdAt);
+  if (!x) return;
+  const inv = x.inv, c = inv.customer;
+  const content = document.createElement('div');
+  content.innerHTML = '<div class="rs-info">👷 <b>' + esc(x.worker) + '</b> gửi lúc ' + esc(formatDateTime(inv.createdAt)) + '<br>' +
+    'Khách: <b>' + esc(c.name || 'Khách lẻ') + '</b>' + (c.phone ? ' · ' + esc(c.phone) : '') + (c.address ? '<br>Địa chỉ: ' + esc(c.address) : '') + '</div>' +
+    '<div style="margin-top:10px">' + inv.items.map(it => '<div class="kv sub"><span class="wrap">' + esc(shortName(it.name, 40)) + ' · ' + fmtNum(it.qty) + ' ' + esc(it.unit) + '</span><b>' + fmtMoney(it.qty * it.price) + '</b></div>').join('') +
+    (inv.discount ? '<div class="kv sub"><span>Giảm giá</span><b>-' + fmtMoney(inv.discount) + '</b></div>' : '') +
+    '<div class="kv res"><span>Tổng</span><b>' + fmtMoney(inv.total) + '</b></div>' +
+    '<div class="kv sub"><span>' + (debtOf(inv) > 0 ? 'Khách còn nợ ' + fmtMoney(debtOf(inv)) : 'Khách đã trả đủ') + ' · ' + esc(payMLabel(inv.pm)) + '</span><b></b></div></div>' +
+    '<div class="dnote" style="margin-top:8px">Duyệt xong app tự điền giá vốn theo nút chọn nhanh, trừ kho và mở đơn để anh kiểm tra / sửa.</div>';
+  uiDialog({
+    title: 'Đơn thợ gửi · chờ duyệt', content, stack: true,
+    buttons: [
+      { text: '✓ Duyệt vào sổ', style: 'bold', onClick: () => approveWorkerInvoice(createdAt) },
+      { text: 'Từ chối', style: 'destructive', onClick: () => { uiConfirm('Từ chối đơn này?', 'Đơn không được tính vào sổ. Máy thợ sẽ hiện “Bị từ chối”.', 'Từ chối', true).then(ok => { if (ok) rejectWorkerInvoice(createdAt); }); } },
+      { text: 'Để sau' }
+    ]
+  });
+}
+function pendingRowHTML(x, today) {
+  return histRowHTML(x.inv, today).replace('data-id="', 'data-inbox="' + esc(x.inv.createdAt) + '" data-x="')
+    .replace('<div class="badges">', '<div class="badges"><span class="badge debt">📥 ' + esc(x.worker) + ' gửi · chờ duyệt</span>');
+}
+function renderInboxCard() {
+  const el = $('#inboxInfo');
+  if (!el) return;
+  const cfg = inboxCfg();
+  $('#inboxSetup').hidden = !!cfg;
+  $('#inboxOn').hidden = !cfg;
+  if (!cfg) { el.innerHTML = 'Chưa bật. Thợ chưa gửi đơn được cho anh.'; return; }
+  el.innerHTML = (wk.err ? '⚠️ ' + esc(wk.err) : '📥 Đang nhận đơn thợ' + (wk.last ? ' · kiểm tra lúc ' + esc(formatDateTime(wk.last)) : '')) +
+    '<br>Kho thợ: <b>' + esc(cfg.repo) + '</b> · ' + (wk.pending ? wk.pending.length : 0) + ' đơn chờ duyệt';
+}
+async function enableInbox() {
+  let t = '';
+  try { if (navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText(); } catch (e) { t = ''; }
+  const m = /(github_pat_\w{20,}|ghp_\w{20,})/.exec(String(t || '')) || /(github_pat_\w{20,}|ghp_\w{20,})/.exec($('#inboxToken').value || '');
+  if (!m) { uiAlert('Chưa thấy mã thợ', 'Copy mã token của kho thợ (bắt đầu bằng github_pat_) rồi bấm lại. Hoặc dán vào ô bên dưới rồi bấm “Bật nhận đơn”.'); return; }
+  const repo = ($('#inboxRepo').value || WK_REPO_DEFAULT).trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
+  const cfg = { repo, token: m[1] };
+  try {
+    const r = await ghFetch(cfg, '');
+    if (!r.ok) throw ghErr(r.status);
+    const j = await r.json();
+    if (j && j.private === false) { const go = await uiConfirm('Kho thợ đang để Công khai', 'Ai cũng xem được đơn của thợ. Nên đổi kho sang Private. Vẫn bật?', 'Vẫn bật', true); if (!go) return; }
+  } catch (e) { uiAlert('Chưa kết nối được kho thợ', syncErrText(e, cfg)); return; }
+  store.set(WK_KEYS.inbox, cfg);
+  $('#inboxToken').value = '';
+  renderInboxCard();
+  const ok = await inboxSync(false);
+  if (ok) uiAlert('Đã bật nhận đơn thợ', 'Máy này đã gửi thông tin tiệm, nút chọn nhanh (không có giá vốn) và mã QR sang kho thợ.\n\nGiờ cài app lên điện thoại thợ: mở link app → Cài Đặt → “Đây là điện thoại của thợ” → nhập tên thợ → Dán mã thợ (cùng mã token này).');
+}
+
+/* ---------- Máy THỢ ---------- */
+function applyWorkerConfig(d) {
+  const shop = d.shop || {};
+  const raw = Object.assign({}, shop, { quick: Array.isArray(d.quick) ? d.quick : [], quickRev: QUICK_REV, vatRate: shop.vatRate, vatDefault: false, setupRev: SETUP_REV });
+  state.settings = normalizeSettings(raw);
+  store.set(LS_KEYS.settings, state.settings);
+  [1, 2].forEach(slot => {
+    const v = d.qr ? d.qr['qr' + slot] : null;
+    if (typeof v === 'string' && /^data:image\//.test(v)) { if (store.getRaw(qrKey(slot)) !== v) store.setRaw(qrKey(slot), v); }
+    else store.remove(qrKey(slot));
+  });
+  wk.status = d.status && typeof d.status === 'object' ? d.status : {};
+  store.set(WK_KEYS.inboxCache, { status: wk.status });
+}
+async function workerSync(manual) {
+  const cfg = workerCfg();
+  if (!cfg || wk.busy) return false;
+  if (navigator.onLine === false) { renderWorkerCard(); return false; }
+  wk.busy = true;
+  try {
+    const conf = await ghGetJson(cfg, 'config.json');
+    if (conf.data) {
+      const before = JSON.stringify(state.settings) + (store.getRaw(LS_KEYS.qr1) || '').length + (store.getRaw(LS_KEYS.qr2) || '').length;
+      applyWorkerConfig(conf.data);
+      const after = JSON.stringify(state.settings) + (store.getRaw(LS_KEYS.qr1) || '').length + (store.getRaw(LS_KEYS.qr2) || '').length;
+      if (before !== after) { renderQuick(); loadQrImages(); renderIdAndBanner(); updateTotals(); }
+    }
+    const path = 'tho-' + cfg.code + '.json';
+    const want = { app: BACKUP_APP_ID, v: 1, kind: 'worker-invoices', code: cfg.code, name: cfg.name, invoices: state.invoices.map(inv => { const o = Object.assign({}, inv); packInvoiceFields(o, inv); return o; }) };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const cur = await ghGetJson(cfg, path);
+      if (sameJson(cur.data, want)) break;
+      if (await ghPutJson(cfg, path, want, cur.sha)) break;
+    }
+    const mt = store.get(LS_KEYS.meta, {}) || {};
+    mt.workerSentAt = nowIso();
+    store.set(LS_KEYS.meta, mt);
+    wk.err = ''; wk.last = mt.workerSentAt;
+    renderWorkerCard();
+    renderHistory();
+    if (manual) toast('✓ Đã gửi đơn cho chủ tiệm');
+    return true;
+  } catch (e) {
+    console.error('worker', e);
+    wk.err = syncErrText(e, cfg);
+    renderWorkerCard();
+    if (manual) uiAlert('Chưa gửi được', wk.err);
+    return false;
+  } finally { wk.busy = false; }
+}
+function workerStatusOf(inv) {
+  const s = wk.status[inv.createdAt];
+  if (s === 'ok') return 'ok';
+  if (s === 'rej') return 'rej';
+  const mt = store.get(LS_KEYS.meta, {}) || {};
+  return mt.workerSentAt && inv.updatedAt <= mt.workerSentAt ? 'sent' : 'unsent';
+}
+function workerBadgeHTML(inv) {
+  const s = workerStatusOf(inv);
+  if (s === 'ok') return '<span class="badge ok">✓ Chủ đã duyệt</span>';
+  if (s === 'rej') return '<span class="badge exp">✕ Bị từ chối</span>';
+  if (s === 'sent') return '<span class="badge none">⏳ Đã gửi · chờ duyệt</span>';
+  return '<span class="badge debt">Chưa gửi (chờ có mạng)</span>';
+}
+function renderWorkerCard() {
+  const el = $('#workerInfo');
+  if (!el) return;
+  const cfg = workerCfg();
+  if (!cfg) return;
+  const n = state.invoices.length, unsent = state.invoices.filter(i => workerStatusOf(i) === 'unsent').length;
+  el.innerHTML = '👷 Thợ: <b>' + esc(cfg.name) + '</b> (mã ' + esc(cfg.code) + ')<br>' +
+    (wk.err ? '⚠️ ' + esc(wk.err) : (wk.last ? '✓ Gửi lần cuối ' + esc(formatDateTime(wk.last)) : 'Chưa gửi lần nào')) +
+    '<br>' + n + ' đơn đã lập' + (unsent ? ' · <b style="color:var(--orange)">' + unsent + ' đơn chưa gửi</b>' : '');
+}
+async function enableWorkerMode() {
+  const name = $('#wkName').value.trim();
+  if (!name) { uiAlert('Nhập tên thợ', 'Gõ tên của thợ dùng điện thoại này (VD: Tuấn).'); return; }
+  let t = '';
+  try { if (navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText(); } catch (e) { t = ''; }
+  const m = /(github_pat_\w{20,}|ghp_\w{20,})/.exec(String(t || '')) || /(github_pat_\w{20,}|ghp_\w{20,})/.exec($('#wkToken').value || '');
+  if (!m) { uiAlert('Chưa thấy mã thợ', 'Copy mã thợ (bắt đầu bằng github_pat_, chủ tiệm gửi qua Zalo) rồi bấm lại. Hoặc dán vào ô “Mã thợ” rồi bấm nút.'); return; }
+  const cfg = { repo: WK_REPO_DEFAULT, token: m[1], name, code: workerCode(name) };
+  let conf;
+  try { conf = await ghGetJson(cfg, 'config.json'); } catch (e) { uiAlert('Chưa kết nối được', syncErrText(e, cfg)); return; }
+  if (!conf.data) { uiAlert('Chủ tiệm chưa bật nhận đơn', 'Trên máy của chủ tiệm: Cài Đặt → “Thợ gửi đơn” → bật nhận đơn trước, rồi làm lại bước này.'); return; }
+  if (state.invoices.length && !isWorker()) {
+    const go = await uiConfirm('Máy này đang có ' + state.invoices.length + ' hóa đơn', 'Bật chế độ thợ thì các hóa đơn này sẽ được gửi cho chủ tiệm duyệt. Chỉ bật trên điện thoại của thợ.', 'Vẫn bật', true);
+    if (!go) return;
+  }
+  store.set(WK_KEYS.worker, cfg);
+  store.remove(SYNC_KEYS.cfg); /* máy thợ không bao giờ đồng bộ sổ của chủ */
+  applyWorkerConfig(conf.data);
+  location.reload();
+}
+async function disableWorkerMode() {
+  const ok = await uiConfirm('Tắt chế độ thợ?', 'Điện thoại này sẽ không gửi đơn cho chủ tiệm nữa. Các đơn đã gửi vẫn nằm ở máy chủ.', 'Tắt', true);
+  if (!ok) return;
+  store.remove(WK_KEYS.worker);
+  location.reload();
+}
+function applyWorkerUI() {
+  const on = isWorker();
+  document.body.classList.toggle('worker', on);
+  const hb = $('#tabbar button[data-tab="history"] span');
+  if (hb) hb.textContent = on ? 'Đơn đã lập' : 'Lịch Sử & BH';
+  const ht = $('#histTitle');
+  if (ht && on) ht.textContent = 'Đơn đã lập';
+  if (on) {
+    const c = store.get(WK_KEYS.inboxCache, null);
+    wk.status = c && c.status ? c.status : {};
+    renderWorkerCard();
+  } else {
+    loadInboxCache();
+    renderInboxCard();
+  }
+  renderHistory();
+}
+function setupWorker() {
+  $('#btnInboxOn').addEventListener('click', enableInbox);
+  $('#btnInboxNow').addEventListener('click', () => inboxSync(true));
+  $('#btnInboxOff').addEventListener('click', async () => {
+    const ok = await uiConfirm('Tắt nhận đơn thợ trên máy này?', 'Đơn thợ vẫn nằm trong kho thợ, bật lại sẽ nhận tiếp.', 'Tắt', true);
+    if (!ok) return;
+    store.remove(WK_KEYS.inbox); renderInboxCard();
+  });
+  $('#btnWorkerOn').addEventListener('click', enableWorkerMode);
+  $('#btnWorkerNow').addEventListener('click', () => workerSync(true));
+  $('#btnWorkerOff').addEventListener('click', disableWorkerMode);
+  window.addEventListener('online', () => scheduleInbox(800));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleInbox(500); });
+  setInterval(() => { if (document.visibilityState === 'visible' && !wk.busy) scheduleInbox(0); }, 60000);
+  applyWorkerUI();
+  scheduleInbox(1200);
+}
+
+
 function init() {
   document.addEventListener('touchstart', () => { /* bật :active trên iOS */ }, { passive: true });
   checkCanvasFont();
+  const freshDevice = !store.getRaw(LS_KEYS.settings) && !store.getRaw(LS_KEYS.invoices);
   state.settings = loadSettings();
   state.invoices = loadInvoices();
   sortInvoices();
@@ -5308,7 +5712,8 @@ function init() {
   makeAppIcon();
   saveDraft();
   syncInit();
-  if (setupNotes && setupNotes.length) uiAlert('Đã tự cập nhật nút bán hàng & kho', '• ' + setupNotes.join('\n• ') + '\n\nTừ giờ bán bằng các nút này, kho tự trừ đúng số lượng trên đơn.');
+  setupWorker();
+  if (setupNotes && setupNotes.length && !freshDevice && !isWorker()) uiAlert('Đã tự cập nhật nút bán hàng & kho', '• ' + setupNotes.join('\n• ') + '\n\nTừ giờ bán bằng các nút này, kho tự trừ đúng số lượng trên đơn.');
   if (!store.ok) uiAlert('Không lưu được dữ liệu', 'Trình duyệt đang chặn bộ nhớ (localStorage) nên hóa đơn sẽ KHÔNG được lưu. Hãy tắt chế độ Duyệt web riêng tư rồi mở lại.');
   try {
     if (navigator.storage && navigator.storage.persist) {
