@@ -394,7 +394,6 @@ body.worker .costrow,body.worker .cost-only,body.worker #btnCostToggle,body.work
 body.worker #view-settings>*:not(.vhead):not(.wk-only):not(.ver){display:none!important}
 body.worker #view-settings .vhead .saved{display:none!important}
 .month-h.inbox-h{color:var(--orange)}
-body.owner .wk-setup{display:none!important}
 .sec .linkbtn{padding:0 2px;min-height:0;font-size:13px;font-weight:700;text-transform:none;letter-spacing:0}
 .sec .sec-r{display:flex;align-items:baseline;gap:12px}
 .pay{margin-top:12px;padding:12px;border-radius:14px;background:var(--card);border:1.5px solid var(--sep)}
@@ -502,6 +501,78 @@ body.owner .wk-setup{display:none!important}
 .autosave{font-size:12.5px;font-weight:700;color:var(--green);text-transform:none;letter-spacing:0;opacity:0;transition:opacity .25s}
 .autosave.show{opacity:1}
 .dlg .field input,.dlg .field select{font-size:17px}
+/* ---------- v2.1: Báo cáo, Tiết kiệm, Sổ nợ ---------- */
+#bTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (min-width:600px){#bTabs{grid-template-columns:repeat(8,minmax(0,1fr))}}
+#bTabs button{font-size:13.5px;padding:6px 1px}
+.seg button.on[data-v="qd"]{color:#7A4B00}
+.rkseg{margin-top:12px}
+.rnow{display:inline;min-height:0;padding:0 0 0 6px;font-size:12.5px;font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:2px}
+.tiles.t2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+.tile{display:block;min-width:0;border:0;text-align:left;background:var(--card);border-radius:14px;padding:10px 11px;box-shadow:var(--shadow);color:var(--text);font:inherit}
+button.tile:active{opacity:.75}
+.tile small{display:block;font-size:12px;font-weight:700;color:var(--text2);line-height:1.3}
+.tile b{display:block;margin-top:3px;font-size:17px;font-weight:900;line-height:1.2;word-break:break-word}
+.tile i{display:block;margin-top:2px;font-style:normal;font-size:12px;color:var(--text2);line-height:1.3}
+.tile .green,.tile i.green{color:var(--green)}
+.tile .red,.tile i.red{color:var(--red)}
+.tile b.orange{color:var(--orange)}
+.tile.on{box-shadow:inset 0 0 0 2px var(--brand),var(--shadow)}
+.tile.qd b{font-size:19px;color:#8A5A00}
+.tile.qd.all{background:linear-gradient(135deg,#FFF4D6,#FFE7A8)}
+@media (prefers-color-scheme:dark){.tile.qd b{color:#FFC94D}.tile.qd.all{background:rgba(255,201,77,.16)}.seg button.on[data-v="qd"]{color:#FFC94D}}
+.tile.qd b.red{color:var(--red)}
+.netcard.qdcard{background:linear-gradient(135deg,#FFF4D6,#FFE2A0)}
+.netcard.qdcard b{color:#8A5A00}
+.netcard.qdcard.neg{background:var(--red-soft)}
+.netcard.qdcard.neg b{color:var(--red)}
+@media (prefers-color-scheme:dark){.netcard.qdcard{background:rgba(255,201,77,.16)}.netcard.qdcard b{color:#FFC94D}}
+.ptab{padding-top:8px;padding-bottom:8px}
+.ptab .pr{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:4px;align-items:center;width:100%;padding:9px 0;border:0;border-top:.5px solid var(--sep);background:none;color:var(--text);font:inherit;font-size:14px;text-align:right}
+.ptab .pr > :first-child{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptab .pr b{font-weight:800}
+.ptab .pr.ph{border-top:0;padding-top:0;font-size:12px;font-weight:700;color:var(--text2)}
+.ptab .pr.em{color:var(--text3)}
+.ptab .pr.cur > :first-child{font-weight:800;color:var(--brand)}
+.ptab button.pr > :first-child::after{content:' ›';color:var(--text3)}
+.ptab button.pr:active{background:var(--fill)}
+.ptab .green{color:var(--green)}.ptab .red{color:var(--red)}
+.qdlock{margin-top:16px;padding:26px 18px;border-radius:18px;background:var(--card);box-shadow:var(--shadow);text-align:center}
+.qdlock .ic{font-size:44px;line-height:1}
+.qdlock b{display:block;margin-top:10px;font-size:19px;font-weight:800}
+.qdlock small{display:block;margin:6px 0 16px;font-size:14px;color:var(--text2);line-height:1.4}
+.pin-dlg{max-width:310px}
+.pin-dots{display:flex;justify-content:center;gap:16px;margin:4px 0 4px}
+.pin-dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--brand)}
+.pin-dots i.on{background:var(--brand)}
+.pin-dots.shake{animation:pinShake .38s}
+@keyframes pinShake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.pin-err{min-height:20px;margin:4px 0 6px;font-size:13.5px;font-weight:700;color:var(--red)}
+.pin-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 16px 14px}
+.pin-pad button{height:58px;border:0;border-radius:16px;background:var(--fill);color:var(--text);font-size:26px;font-weight:600}
+.pin-pad button:active{background:var(--brand-soft)}
+.pin-pad .pin-x{background:none;font-size:15px;font-weight:700;color:var(--brand)}
+.pin-pad button[data-p="del"]{font-size:24px}
+.loan{background:var(--card);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);margin-top:10px;border:1.5px solid transparent}
+.loan.over{border-color:rgba(224,24,45,.5);background:var(--red-soft)}
+.loan.today,.loan.soon{border-color:rgba(217,72,15,.45)}
+.loan.done{opacity:.7}
+.loan-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.loan-top .m{flex:1;min-width:0}
+.loan-top .m b{display:block;font-size:17px;line-height:1.3;word-break:break-word}
+.loan-top .m small{display:block;margin-top:2px;font-size:12.5px;color:var(--text2);word-break:break-word}
+.loan-q{flex:none;text-align:right}
+.loan-q b{display:block;font-size:20px;font-weight:900;color:var(--red);white-space:nowrap}
+.loan.done .loan-q b{color:var(--green)}
+.loan-q small{font-size:12px;color:var(--text2)}
+.loan-due{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:8px 11px;border-radius:11px;background:var(--fill);font-size:13.5px}
+.loan-due b{font-weight:800;color:var(--text2)}
+.loan.over .loan-due b{color:var(--red)}
+.loan.today .loan-due b,.loan.soon .loan-due b{color:var(--orange)}
+.loan .row{flex-wrap:wrap;margin-top:10px}
+.loan .row > *{flex:1 1 auto}
+.bigsum b.zero{color:var(--green)}
 </style>
 </head>
 <body data-tab="create">
@@ -631,13 +702,19 @@ body.owner .wk-setup{display:none!important}
   <div class="vhead">
     <div>
       <h1>Sổ Sách</h1>
-      <div class="sub">BÁN HÀNG · LƯƠNG THỢ · CHI PHÍ · LỜI LỖ</div>
+      <div class="sub">BÁO CÁO · TIẾT KIỆM · LỜI LỖ · NỢ · LƯƠNG · CHI PHÍ</div>
     </div>
   </div>
-  <div class="mnav"><button type="button" id="bPrev" aria-label="Tháng trước">‹</button><div class="mt"><b id="bMonth"></b><small id="bMonthSub"></small></div><button type="button" id="bNext" aria-label="Tháng sau">›</button></div>
-  <div class="bseg"><div class="seg" id="bTabs"><button type="button" data-v="report" class="on">Lời lỗ</button><button type="button" data-v="debt">Công nợ</button><button type="button" data-v="wage">Lương</button><button type="button" data-v="exp">Chi phí</button><button type="button" data-v="stock">Kho</button></div></div>
+  <div class="mnav" id="bMnav"><button type="button" id="bPrev" aria-label="Tháng trước">‹</button><div class="mt"><b id="bMonth"></b><small id="bMonthSub"></small></div><button type="button" id="bNext" aria-label="Tháng sau">›</button></div>
+  <div class="bseg"><div class="seg" id="bTabs"><button type="button" data-v="sum" class="on">Báo cáo</button><button type="button" data-v="qd">🔒 Tiết kiệm</button><button type="button" data-v="report">Lời lỗ</button><button type="button" data-v="exp">Chi phí</button><button type="button" data-v="debt">Khách nợ</button><button type="button" data-v="loan">Mình nợ</button><button type="button" data-v="wage">Lương</button><button type="button" data-v="stock">Kho</button></div></div>
 
-  <div id="bReport"></div>
+  <div id="bSum"></div>
+
+  <div id="bQd" hidden></div>
+
+  <div id="bLoan" hidden></div>
+
+  <div id="bReport" hidden></div>
 
   <div id="bDebt" hidden></div>
 
@@ -660,7 +737,7 @@ body.owner .wk-setup{display:none!important}
     <div class="card">
       <label class="field"><span>Số tiền (đ)</span><input id="xAmt" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"></label>
       <div class="chips catchips" id="xQuick"><button type="button" class="chip" data-a="20000">20.000</button><button type="button" class="chip" data-a="40000">40.000</button><button type="button" class="chip" data-a="50000">50.000</button><button type="button" class="chip" data-a="80000">80.000</button><button type="button" class="chip" data-a="100000">100.000</button><button type="button" class="chip" data-a="200000">200.000</button></div>
-      <div class="seg seg-tall" id="xGrp" style="margin-bottom:12px"><button type="button" data-g="shop" class="on">🏪 Chi của tiệm</button><button type="button" data-g="home">🏠 Chi gia đình</button></div>
+      <div class="seg seg-tall" id="xGrp" style="margin-bottom:12px"><button type="button" data-g="shop" class="on">🏪 Chi tiệm</button><button type="button" data-g="home">🏠 Chi nhà</button><button type="button" data-g="vo">💝 Đưa vợ</button></div>
       <span class="lbl">Chi cho việc gì</span>
       <div class="chips catchips" id="xCats"></div>
       <div class="grid2">
@@ -669,7 +746,7 @@ body.owner .wk-setup{display:none!important}
       </div>
       <button type="button" class="btn primary block" id="xAdd">＋ Ghi khoản chi</button>
     </div>
-    <p class="set-note"><b>Chi của tiệm</b> bị trừ vào tiền lời. <b>Chi gia đình</b> không trừ vào lời tiệm — báo cáo tính riêng “còn để dành được bao nhiêu”. Không ghi tiền <b>nhập hàng để bán lại</b> vào đây (đã tính qua giá vốn / mục Kho).</p>
+    <p class="set-note"><b>Chi tiệm</b>: ăn uống đi làm, xăng, xe lấy hàng… <b>Chi nhà</b>: tiền <b>anh tự chi</b> cho gia đình (chợ, biếu cha mẹ…). <b>Đưa vợ</b>: tiền anh đưa về nhà — chỉ dùng để tính Tiết kiệm. Không ghi tiền <b>nhập hàng để bán lại</b> vào đây (đã tính qua giá vốn từng món / mục Kho).</p>
     <div id="xSum"></div>
     <div id="xList"></div>
   </div>
@@ -795,13 +872,13 @@ body.owner .wk-setup{display:none!important}
   </div>
   <p class="set-note">Thợ lập đơn trên điện thoại của thợ → đơn hiện ở <b>Lịch Sử › 📥 Chờ duyệt</b>. Anh bấm vào đơn → <b>Duyệt vào sổ</b> (tự điền giá vốn theo nút chọn nhanh, trừ kho) hoặc <b>Từ chối</b>. Kho thợ là kho RIÊNG: máy thợ không bao giờ thấy giá vốn, tiền lời, sổ sách của anh.</p>
 
-  <div class="sec wk-setup">Đây là điện thoại của thợ?</div>
-  <div class="card wk-setup">
+  <div class="sec">Đây là điện thoại của thợ?</div>
+  <div class="card">
     <label class="field" style="margin-top:0"><span>Tên thợ dùng máy này</span><input id="wkName" type="text" autocomplete="off" placeholder="VD: Tuấn"></label>
     <label class="field"><span>Mã thợ (chủ tiệm gửi qua Zalo)</span><input id="wkToken" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></label>
     <button type="button" class="btn tinted block" id="btnWorkerOn">📋 Dán mã thợ &amp; bật chế độ thợ</button>
   </div>
-  <p class="set-note wk-setup">CHỈ bật trên điện thoại của thợ. Bật xong máy này chỉ còn lập đơn & gửi hóa đơn cho khách, không xem được giá vốn, tiền lời, sổ sách.</p>
+  <p class="set-note">CHỈ bật trên điện thoại của thợ. Bật xong máy này chỉ còn lập đơn & gửi hóa đơn cho khách, không xem được giá vốn, tiền lời, sổ sách.</p>
 
   <div class="sec wk-only">👷 Chế độ thợ</div>
   <div class="card wk-only">
@@ -949,7 +1026,7 @@ body.owner .wk-setup{display:none!important}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -1021,9 +1098,12 @@ const EXP_CATS = [
   { k: 'h_dien', g: 'home', t: '💡 Điện nước nhà' },
   { k: 'h_hoc', g: 'home', t: '🎒 Học hành con' },
   { k: 'h_yte', g: 'home', t: '💊 Thuốc men' },
-  { k: 'gd', g: 'home', t: '👪 Hiếu hỉ, biếu xén' },
+  { k: 'h_cm', g: 'home', t: '👴 Biếu cha mẹ' }, /* v2.1 */
+  { k: 'gd', g: 'home', t: '👪 Hiếu hỉ, đám tiệc' },
   { k: 'h_mua', g: 'home', t: '🛍 Mua sắm' },
-  { k: 'h_khac', g: 'home', t: '🏠 Khác (nhà)' }
+  { k: 'h_khac', g: 'home', t: '🏠 Khác (nhà)' },
+  /* v2.1: g = 'vo' — tiền đưa về cho vợ: KHÔNG phải chi phí, chỉ trừ khi tính Tiết kiệm */
+  { k: 'vo', g: 'vo', t: '💝 Đưa về cho vợ' }
 ];
 const CARE_DAYS = 30; /* v1.8: nhắc khách khi bảo hành còn ≤ 30 ngày hoặc đã hết trong vòng 30 ngày */
 const PAY_M = { cash: '💵 Tiền mặt', bank: '🏦 Chuyển khoản' };
@@ -1041,11 +1121,15 @@ const state = {
   histLimit: 60,
   searchNum: true,
   /* v1.7 */
-  books: { workers: [], wages: [], expenses: [] },
+  books: { workers: [], wages: [], expenses: [], stock: [], moves: [], inboxRej: [], loans: [] },
   hideCost: false,
   histFilter: 'all',
   bMonth: '',
-  bTab: 'report',
+  bTab: 'sum', /* v2.1: mặc định mở Báo cáo */
+  rp: { k: 'week', d: '' }, /* v2.1: kỳ báo cáo */
+  qdOpen: false, /* v2.1: Tiết kiệm đã mở khóa (tự khóa khi tắt app / rời Sổ Sách) */
+  qForm: { a: '', d: '' },
+  loanShowDone: false,
   debtView: 'debt',
   wSat: '',
   wDraft: null,
@@ -4000,10 +4084,11 @@ function sanBooks(b) {
     expenses: arr(b.expenses).map(sanExpense).filter(Boolean).sort(byId),
     stock: arr(b.stock).map(sanStock).filter(Boolean).sort(byId),
     moves: arr(b.moves).map(sanMove).filter(Boolean).sort(byId),
-    inboxRej: arr(b.inboxRej).filter(x => x && /^r_/.test(str(x.id))).map(x => ({ id: str(x.id), u: str(x.u) })).sort(byId) /* v2.0: đơn thợ bị từ chối */
+    inboxRej: arr(b.inboxRej).filter(x => x && /^r_/.test(str(x.id))).map(x => ({ id: str(x.id), u: str(x.u) })).sort(byId), /* v2.0: đơn thợ bị từ chối */
+    loans: arr(b.loans).map(sanLoan).filter(Boolean).sort(byId) /* v2.1: sổ nợ mình đi mượn */
   };
 }
-function bookAll(b) { return [].concat(b.workers, b.wages, b.expenses, b.stock, b.moves, b.inboxRej); }
+function bookAll(b) { return [].concat(b.workers, b.wages, b.expenses, b.stock, b.moves, b.inboxRej, b.loans); }
 /* Gộp sổ sách của 2 nơi (máy này + kho / file sao lưu): theo id, bản sửa sau (u) thắng, bỏ mục có bia mộ */
 function mergeBooks(a, b, tombs) {
   a = sanBooks(a); b = sanBooks(b);
@@ -4019,7 +4104,7 @@ function mergeBooks(a, b, tombs) {
     });
     return Array.from(m.values()).filter(e => { const t = tm.get(e.id); return !(t && t >= e.u); }).sort(byId);
   };
-  const out = { workers: one(a.workers, b.workers), wages: one(a.wages, b.wages), expenses: one(a.expenses, b.expenses), stock: one(a.stock, b.stock), moves: one(a.moves, b.moves), inboxRej: one(a.inboxRej, b.inboxRej) };
+  const out = { workers: one(a.workers, b.workers), wages: one(a.wages, b.wages), expenses: one(a.expenses, b.expenses), stock: one(a.stock, b.stock), moves: one(a.moves, b.moves), inboxRej: one(a.inboxRej, b.inboxRej), loans: one(a.loans, b.loans) };
   /* 1 thợ chỉ có 1 dòng lương mỗi thứ 7 (2 máy cùng nhập khi chưa kịp đồng bộ → giữ bản sửa sau) */
   const best = new Map();
   out.wages.forEach(w => { const k = w.sat + '|' + w.wk; const c = best.get(k); if (!c || w.u > c.u || (w.u === c.u && w.id > c.id)) best.set(k, w); });
@@ -4031,6 +4116,7 @@ function saveBooks() {
   state.books = sanBooks(state.books);
   const sv = Object.assign({ v: 1 }, state.books);
   if (!sv.inboxRej.length) delete sv.inboxRej;
+  if (!sv.loans.length) delete sv.loans; /* v2.1: chưa có sổ nợ → lưu giống hệt v2.0 */
   const ok = store.set(LS_KEYS.books, sv);
   if (!sync.applying) scheduleSync(2500);
   return ok;
@@ -4108,7 +4194,7 @@ function refreshStockUI() {
     el.classList.toggle('low', q <= s0.min);
   });
   const d = $('#booksDot');
-  if (d) d.hidden = !lowStocks().length;
+  if (d) d.hidden = !lowStocks().length && !loansDue().length;
 }
 
 /* ---------- Số liệu 1 tháng ---------- */
@@ -4151,6 +4237,7 @@ function monthReport(ym) {
   });
   state.books.expenses.forEach(e => {
     if (ymOf(e.d) !== ym) return;
+    if (catGrp(e.cat) === 'vo') return; /* v2.1: đưa vợ không phải chi phí (xem tab Tiết kiệm) */
     r.exp += e.a; r.expN++;
     if (catGrp(e.cat) === 'home') r.expHome += e.a; else r.expShop += e.a;
     r.byCat.set(e.cat, (r.byCat.get(e.cat) || 0) + e.a);
@@ -4179,11 +4266,18 @@ function renderBooks() {
   $('#bMonth').textContent = ymLabel(ym);
   $('#bMonthSub').textContent = ym === ymNow() ? 'tháng này' : (ym > ymNow() ? 'tháng sau' : 'đã qua');
   $$('#bTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === state.bTab));
-  ['report', 'debt', 'wage', 'exp', 'stock'].forEach(k => { $('#b' + { report: 'Report', debt: 'Debt', wage: 'Wage', exp: 'Exp', stock: 'Stock' }[k]).hidden = state.bTab !== k; });
+  const BP = { sum: 'bSum', qd: 'bQd', loan: 'bLoan', report: 'bReport', debt: 'bDebt', wage: 'bWage', exp: 'bExp', stock: 'bStock' };
+  if (!BP[state.bTab]) state.bTab = 'sum';
+  $$('#bTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === state.bTab));
+  Object.keys(BP).forEach(k => { $('#' + BP[k]).hidden = state.bTab !== k; });
+  $('#bMnav').hidden = ['sum', 'qd', 'loan'].indexOf(state.bTab) >= 0;
   /* đang gõ trong tab Sổ Sách → không vẽ lại (tránh mất ô đang nhập); vẽ khi rời ô */
   if (booksFocused()) { booksDirty = true; return; }
   booksDirty = false;
-  if (state.bTab === 'report') renderReport();
+  if (state.bTab === 'sum') renderSumPanel();
+  else if (state.bTab === 'qd') renderQdPanel();
+  else if (state.bTab === 'loan') renderLoanPanel();
+  else if (state.bTab === 'report') renderReport();
   else if (state.bTab === 'debt') renderDebtPanel();
   else if (state.bTab === 'wage') renderWagePanel();
   else if (state.bTab === 'stock') renderStockPanel();
@@ -4529,7 +4623,7 @@ function renderExpPanel() {
     return '<div class="sec"><span>' + title + '</span><span class="count">' + fmtMoney(gs) + '</span></div><div class="card">' +
       cs.map(c => '<div class="kv"><span>' + esc(catLabel(c[0])) + '</span><b>' + fmtMoney(c[1]) + ' <small style="color:var(--text2);font-weight:600">' + pct(c[1], gs) + '%</small></b></div>').join('') + '</div>';
   };
-  $('#xSum').innerHTML = list.length ? grpHTML('shop', '🏪 Chi của tiệm – ' + ymLabel(ym).toLowerCase()) + grpHTML('home', '🏠 Chi gia đình – ' + ymLabel(ym).toLowerCase()) : '';
+  $('#xSum').innerHTML = list.length ? grpHTML('shop', '🏪 Chi của tiệm – ' + ymLabel(ym).toLowerCase()) + grpHTML('home', '🏠 Chi gia đình – ' + ymLabel(ym).toLowerCase()) + grpHTML('vo', '💝 Đưa vợ – ' + ymLabel(ym).toLowerCase()) : '';
   void sum;
   if (!list.length) { $('#xList').innerHTML = emptyHTML('Chưa ghi khoản chi nào', 'Trong ' + ymLabel(ym).toLowerCase() + ' chưa có chi phí. Nhập số tiền ở trên rồi bấm “Ghi khoản chi”.'); return; }
   let h = '', cur = '';
@@ -4540,7 +4634,7 @@ function renderExpPanel() {
       const dsum = list.filter(x => x.d === cur).reduce((a, x) => a + x.a, 0);
       h += '<div class="month-h"><span>' + DOW_VN[dowOf(cur)] + ', ' + ymdToDisplay(cur) + '</span><span>' + fmtMoney(dsum) + '</span></div><div class="hlist">';
     }
-    h += '<button type="button" class="hrow" data-x="' + esc(e.id) + '"><div class="m"><div class="n">' + esc(catLabel(e.cat)) + (catGrp(e.cat) === 'home' ? ' <small style="color:var(--text2);font-weight:600">· nhà</small>' : '') + '</div>' + (e.note ? '<div class="s">' + esc(e.note) + '</div>' : '') + '</div><div class="r"><div class="t">' + fmtMoney(e.a) + '</div></div></button>';
+    h += '<button type="button" class="hrow" data-x="' + esc(e.id) + '"><div class="m"><div class="n">' + esc(catLabel(e.cat)) + (catGrp(e.cat) === 'home' ? ' <small style="color:var(--text2);font-weight:600">· nhà</small>' : catGrp(e.cat) === 'vo' ? ' <small style="color:var(--text2);font-weight:600">· không tính vào chi</small>' : '') + '</div>' + (e.note ? '<div class="s">' + esc(e.note) + '</div>' : '') + '</div><div class="r"><div class="t">' + fmtMoney(e.a) + '</div></div></button>';
   });
   $('#xList').innerHTML = h + '</div>';
 }
@@ -4565,7 +4659,7 @@ function expenseDialog(id) {
   const content = document.createElement('div');
   content.innerHTML =
     '<label class="field"><span>Số tiền (đ)</span><input id="eAmt" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + fmtNum(e.a) + '"></label>' +
-    '<label class="field"><span>Loại chi</span><select id="eCat">' + [['shop', 'Chi của tiệm'], ['home', 'Chi gia đình']].map(g => '<optgroup label="' + g[1] + '">' + EXP_CATS.filter(c => c.g === g[0]).map(c => '<option value="' + c.k + '"' + (c.k === e.cat ? ' selected' : '') + '>' + esc(c.t) + '</option>').join('') + '</optgroup>').join('') + '</select></label>' +
+    '<label class="field"><span>Loại chi</span><select id="eCat">' + [['shop', 'Chi của tiệm'], ['home', 'Chi gia đình'], ['vo', 'Đưa vợ']].map(g => '<optgroup label="' + g[1] + '">' + EXP_CATS.filter(c => c.g === g[0]).map(c => '<option value="' + c.k + '"' + (c.k === e.cat ? ' selected' : '') + '>' + esc(c.t) + '</option>').join('') + '</optgroup>').join('') + '</select></label>' +
     '<label class="field"><span>Ghi chú</span><input id="eNote" type="text" autocomplete="off" value="' + esc(e.note) + '"></label>' +
     '<label class="field"><span>Ngày chi</span><input id="eDate" type="date" value="' + e.d + '"></label>';
   content.querySelector('#eAmt').addEventListener('input', ev => moneyInput(ev.target));
@@ -4892,6 +4986,612 @@ function setupBooks() {
     if (r) expenseDialog(r.dataset.x);
   });
 }
+/* =========================================================
+   5c. v2.1 — BÁO CÁO tuần / tháng / năm, TIẾT KIỆM (khóa mã PIN), SỔ NỢ (mình đi mượn)
+   - Báo cáo: Doanh thu − Vốn hàng − Chi (lương thợ, thuê thợ ngoài, chi tiệm, chi gia đình) = LỜI
+   - Tiết kiệm = Lời − tiền đưa về cho vợ (loại chi 'vo'). App TỰ TÍNH, không lưu con số nào riêng.
+   - Mã PIN lưu dạng băm trong htbh_meta_v1 (riêng từng máy, không đồng bộ, không vào file sao lưu).
+   - Sổ nợ: books.loans [{ id:'l_…', who, phone, a (số tiền mượn), d (ngày mượn), due (hẹn trả | ''), note, pays:[{d,a}], u }]
+   ========================================================= */
+function rangeReport(a, b) {
+  const inR = d => d >= a && d <= b;
+  const r = { a, b, n: 0, sales: 0, cost: 0, outLab: 0, vat: 0, debt: 0, debtN: 0, miss: 0, cash: 0, byM: { cash: 0, bank: 0, '': 0 }, wages: 0, bonus: 0, wageN: 0, expShop: 0, expHome: 0, expN: 0, expVo: 0, voN: 0, byCat: new Map() };
+  state.invoices.forEach(inv => {
+    payList(inv).forEach(q => { if (inR(q.d)) { r.cash += q.a; r.byM[q.m || ''] += q.a; } });
+    if (!inR(inv.date)) return;
+    r.n++;
+    r.sales += invSales(inv);
+    r.cost += invCost(inv);
+    r.outLab += inv.outLabor || 0;
+    r.vat += inv.vat;
+    const d = debtOf(inv);
+    if (d > 0) { r.debt += d; r.debtN++; }
+    r.miss += invMissingCost(inv);
+  });
+  state.books.wages.forEach(w => { if (inR(w.sat)) { r.wages += wageGross(w); r.bonus += w.bonus; r.wageN++; } });
+  state.books.expenses.forEach(e => {
+    if (!inR(e.d)) return;
+    const g = catGrp(e.cat);
+    if (g === 'vo') { r.expVo += e.a; r.voN++; return; }
+    r.expN++;
+    if (g === 'home') r.expHome += e.a; else r.expShop += e.a;
+    r.byCat.set(e.cat, (r.byCat.get(e.cat) || 0) + e.a);
+  });
+  r.gross = r.sales - r.cost;                            /* lãi bán hàng (sau vốn hàng) */
+  r.shop = r.gross - r.outLab - r.wages - r.expShop;     /* lời của tiệm = “Tiệm lời thực” ở tab Lời lỗ */
+  r.chi = r.outLab + r.wages + r.expShop + r.expHome;    /* CHI: lương thợ, thợ ngoài, chi tiệm, chi gia đình */
+  r.left = r.gross - r.chi;                              /* LỜI = doanh thu − vốn hàng − chi */
+  r.qd = r.left - r.expVo;                               /* TIẾT KIỆM = lời − tiền đưa về cho vợ */
+  r.empty = !r.n && !r.wageN && !r.expN && !r.voN;
+  return r;
+}
+function sMoney(n) { return (n < 0 ? '−' : '') + fmtMoney(Math.abs(n)); }
+function fmtShort(n) {
+  const s = n < 0 ? '−' : '', a = Math.abs(Math.round(n));
+  const t2 = x => String(Math.round(x * 100) / 100).replace('.', ',');
+  if (a >= 1e9) return s + t2(a / 1e9) + ' tỷ';
+  if (a >= 1e6) return s + t2(a / 1e6) + 'tr';
+  if (a >= 1e3) return s + Math.round(a / 1e3) + 'k';
+  return s + a + 'đ';
+}
+
+/* ---------- Kỳ báo cáo: tuần (CN → T7, giống tuần trả lương) / tháng / năm ---------- */
+const RP_K = { week: 'Tuần', month: 'Tháng', year: 'Năm' };
+const RP_PREV = { week: 'tuần trước', month: 'tháng trước', year: 'năm trước' };
+function rpState() {
+  if (!state.rp) state.rp = { k: 'week', d: '' };
+  if (!parseYMD(state.rp.d)) state.rp.d = todayStr();
+  return state.rp;
+}
+function rpRange(k, d) {
+  if (k === 'year') { const y = d.slice(0, 4); return { a: y + '-01-01', b: y + '-12-31' }; }
+  if (k === 'month') { const ym = ymOf(d); return { a: ym + '-01', b: ym + '-' + pad(daysInMonth(+ym.slice(0, 4), +ym.slice(5))) }; }
+  const s = satOf(d);
+  return { a: addDaysYMD(s, -6), b: s };
+}
+function rpShift(k, d, n) {
+  if (k === 'year') return addMonthsYMD(d, 12 * n);
+  if (k === 'month') return addMonthsYMD(d, n);
+  return addDaysYMD(d, 7 * n);
+}
+function rpIsNow(k, d) { const r = rpRange(k, d), t = todayStr(); return t >= r.a && t <= r.b; }
+function rpLabel(k, d) {
+  const r = rpRange(k, d), now = rpIsNow(k, d);
+  if (k === 'year') return { t: 'Năm ' + d.slice(0, 4), s: now ? 'năm nay' : '', n: now ? 'năm nay' : 'năm ' + d.slice(0, 4) };
+  if (k === 'month') return { t: ymLabel(ymOf(d)), s: now ? 'tháng này' : '', n: now ? 'tháng này' : ymLabel(ymOf(d)).toLowerCase() };
+  return { t: 'Tuần ' + shortDM(r.a) + ' – ' + shortDM(r.b) + '/' + r.b.slice(0, 4), s: now ? 'tuần này · CN → T7' : 'CN → T7', n: now ? 'tuần này' : 'tuần ' + shortDM(r.a) + ' – ' + shortDM(r.b) };
+}
+function rpParts(k, d) {
+  const r = rpRange(k, d), out = [];
+  if (k === 'year') {
+    for (let m = 1; m <= 12; m++) { const x = rpRange('month', r.a.slice(0, 4) + '-' + pad(m) + '-01'); out.push({ a: x.a, b: x.b, t: 'Tháng ' + m, go: 'month|' + x.a }); }
+  } else if (k === 'month') {
+    let s = r.a;
+    while (s <= r.b) { const sat = satOf(s), e = sat < r.b ? sat : r.b; out.push({ a: s, b: e, t: shortDM(s) + '–' + shortDM(e), go: 'week|' + s }); s = addDaysYMD(e, 1); }
+  } else {
+    for (let i = 0; i < 7; i++) { const x = addDaysYMD(r.a, i); out.push({ a: x, b: x, t: DOW_VN[dowOf(x)] + ' ' + shortDM(x) }); }
+  }
+  return out;
+}
+function rpHeadHTML() {
+  const p = rpState(), L = rpLabel(p.k, p.d);
+  return '<div class="seg rkseg">' + ['week', 'month', 'year'].map(k => '<button type="button" data-rk="' + k + '"' + (p.k === k ? ' class="on"' : '') + '>' + RP_K[k] + '</button>').join('') + '</div>' +
+    '<div class="mnav"><button type="button" data-rn="-1" aria-label="Kỳ trước">‹</button><div class="mt"><b>' + esc(L.t) + '</b><small>' + esc(L.s) +
+    (rpIsNow(p.k, p.d) ? '' : '<button type="button" class="linkbtn rnow" data-rn="0">↩ Về ' + RP_K[p.k].toLowerCase() + ' này</button>') + '</small></div><button type="button" data-rn="1" aria-label="Kỳ sau">›</button></div>';
+}
+/* bấm chọn kỳ (dùng chung cho Báo cáo và Tiết kiệm) → true nếu đã xử lý */
+function rpClick(e) {
+  const k = e.target.closest('[data-rk]'), n = e.target.closest('[data-rn]'), g = e.target.closest('[data-rgo]');
+  const p = rpState();
+  if (k) { p.k = k.dataset.rk; }
+  else if (n) { const v = +n.dataset.rn; p.d = v ? rpShift(p.k, p.d, v) : todayStr(); }
+  else if (g) { const x = g.dataset.rgo.split('|'); p.k = x[0]; p.d = x[1] === 'now' ? todayStr() : x[1]; }
+  else return false;
+  renderBooks();
+  const head = $('#view-books .rkseg');
+  if (g && head && head.getBoundingClientRect().top < 0) head.scrollIntoView({ block: 'start' });
+  return true;
+}
+
+/* ---------- Tab “Báo cáo” ---------- */
+function renderSumPanel() {
+  const p = rpState(), t = todayStr();
+  const now = ['week', 'month', 'year'].map(k => ({ k, r: rangeReport(rpRange(k, t).a, rpRange(k, t).b) }));
+  let h = '<div class="sec" style="margin-top:14px">Doanh thu hiện tại</div><div class="tiles">' + now.map(x =>
+    '<button type="button" class="tile' + (p.k === x.k && rpIsNow(p.k, p.d) ? ' on' : '') + '" data-rgo="' + x.k + '|now"><small>' + RP_K[x.k] + ' ' + (x.k === 'week' ? 'này' : x.k === 'month' ? 'này' : 'nay') + '</small><b>' + fmtShort(x.r.sales) + '</b><i class="' + (x.r.left < 0 ? 'red' : 'green') + '">lời ' + fmtShort(x.r.left) + '</i></button>').join('') + '</div>';
+  h += rpHeadHTML();
+  const rg = rpRange(p.k, p.d), r = rangeReport(rg.a, rg.b), L = rpLabel(p.k, p.d);
+  const pv = rangeReport(rpRange(p.k, rpShift(p.k, p.d, -1)).a, rpRange(p.k, rpShift(p.k, p.d, -1)).b);
+  if (r.empty) {
+    h += emptyHTML('Chưa có số liệu ' + L.n, 'Lập hóa đơn, chấm lương thợ hoặc ghi chi phí thì báo cáo tự hiện ở đây.');
+    h += '<button type="button" class="btn tinted block" data-sact="exp" style="margin-top:12px">＋ Ghi khoản chi</button>';
+    $('#bSum').innerHTML = h;
+    return;
+  }
+  const neg = r.left < 0;
+  let cmp = '';
+  if (!pv.empty) { const df = r.left - pv.left; cmp = RP_PREV[p.k][0].toUpperCase() + RP_PREV[p.k].slice(1) + ' lời ' + sMoney(pv.left) + ' · ' + (df >= 0 ? '▲ hơn ' : '▼ kém ') + fmtMoney(Math.abs(df)); }
+  h += '<div class="netcard' + (neg ? ' neg' : '') + '"><small>' + (neg ? 'LỖ ' : 'LỜI ') + esc(L.n) + '</small><b>' + sMoney(r.left) + '</b>' + (cmp ? '<span>' + esc(cmp) + '</span>' : '') + '</div>';
+  h += '<div class="tiles t2">' +
+    '<div class="tile"><small>💰 Làm được (doanh thu)</small><b>' + fmtMoney(r.sales) + '</b><i>' + r.n + ' đơn</i></div>' +
+    '<div class="tile"><small>📦 Vốn hàng đã bán</small><b>' + fmtMoney(r.cost) + '</b><i>tiền nhập hàng nằm ở đây</i></div>' +
+    '<div class="tile"><small>💸 Chi</small><b class="orange">' + fmtMoney(r.chi) + '</b><i>thợ, ăn uống, gia đình…</i></div>' +
+    '<div class="tile"><small>✅ Lời</small><b class="' + (neg ? 'red' : 'green') + '">' + sMoney(r.left) + '</b><i>= làm được − vốn − chi</i></div></div>';
+  if (r.miss) h += '<div class="banner warn"><span>⚠️ <b>' + r.miss + ' món</b> chưa nhập giá vốn → lời đang tính <b>cao hơn thực tế</b>. Nhập ở tab <b>Lời lỗ</b> (theo tháng).</span></div>';
+  h += '<div class="sec">Bảng tính ' + esc(L.n) + '</div><div class="card">' +
+    '<div class="kv"><span>Doanh thu bán hàng (' + r.n + ' đơn)</span><b>' + fmtMoney(r.sales) + '</b></div>' +
+    '<div class="kv"><span>− Vốn hàng đã bán</span><b>' + fmtMoney(r.cost) + '</b></div>' +
+    '<div class="kv res"><span>= Lãi bán hàng</span><b class="' + (r.gross < 0 ? 'red' : 'green') + '">' + sMoney(r.gross) + '</b></div>' +
+    '<div class="kv"><span>− Lương thợ (' + r.wageN + ' lượt)</span><b>' + fmtMoney(r.wages) + '</b></div>' +
+    (r.bonus ? '<div class="kv sub"><span>trong đó bồi dưỡng / thưởng</span><b>' + fmtMoney(r.bonus) + '</b></div>' : '') +
+    (r.outLab ? '<div class="kv"><span>− Thuê thợ ngoài</span><b>' + fmtMoney(r.outLab) + '</b></div>' : '') +
+    '<div class="kv"><span>− Chi của tiệm</span><b>' + fmtMoney(r.expShop) + '</b></div>' +
+    '<div class="kv res"><span>= Lời của tiệm</span><b class="' + (r.shop < 0 ? 'red' : 'green') + '">' + sMoney(r.shop) + '</b></div>' +
+    '<div class="kv"><span>− Chi gia đình</span><b>' + fmtMoney(r.expHome) + '</b></div>' +
+    '<div class="kv res total"><span>= ' + (neg ? 'LỖ' : 'LỜI') + '</span><b class="' + (neg ? 'red' : 'green') + '">' + sMoney(r.left) + '</b></div></div>';
+  /* chi theo loại */
+  const rows = [];
+  if (r.wages) rows.push(['👷 Lương thợ', r.wages, 'shop']);
+  if (r.outLab) rows.push(['🧰 Thuê thợ ngoài', r.outLab, 'shop']);
+  Array.from(r.byCat.entries()).forEach(c => rows.push([catLabel(c[0]), c[1], catGrp(c[0])]));
+  if (rows.length) {
+    rows.sort((a, b) => (a[2] === b[2] ? b[1] - a[1] : a[2] === 'shop' ? -1 : 1));
+    const mx = Math.max.apply(null, rows.map(x => x[1]).concat([1]));
+    h += '<div class="sec"><span>Chi vào đâu</span><small>🏪 tiệm ' + fmtShort(r.outLab + r.wages + r.expShop) + ' · 🏠 nhà ' + fmtShort(r.expHome) + '</small></div><div class="card">' + rows.map(x =>
+      '<div class="brow"><div class="top"><span>' + esc(x[0]) + '</span><b>' + fmtMoney(x[1]) + '</b></div><div class="bar"><i style="width:' + Math.max(2, Math.round(x[1] / mx * 100)) + '%;background:' + (x[2] === 'home' ? 'var(--text3)' : 'var(--orange)') + '"></i></div></div>').join('') + '</div>';
+  }
+  /* từng ngày / tuần / tháng */
+  const parts = rpParts(p.k, p.d).map(x => Object.assign(x, { r: rangeReport(x.a, x.b) }));
+  h += '<div class="sec"><span>' + (p.k === 'week' ? 'Từng ngày' : p.k === 'month' ? 'Từng tuần' : 'Từng tháng') + '</span><small>' + (p.k === 'week' ? 'lương tính vào thứ 7' : 'bấm để xem chi tiết') + '</small></div><div class="card ptab">' +
+    '<div class="pr ph"><span></span><span>Làm được</span><span>Chi</span><span>Lời</span></div>' + parts.map(x => {
+      const em = x.r.empty, tag = x.go ? 'button type="button" data-rgo="' + x.go + '"' : 'div';
+      return '<' + tag + ' class="pr' + (em ? ' em' : '') + (x.a <= t && x.b >= t ? ' cur' : '') + '"><span>' + esc(x.t) + '</span><span>' + (em ? '–' : fmtShort(x.r.sales)) + '</span><span>' + (em ? '–' : fmtShort(x.r.chi)) + '</span><b class="' + (x.r.left < 0 ? 'red' : 'green') + '">' + (em ? '–' : fmtShort(x.r.left)) + '</b></' + (x.go ? 'button' : 'div') + '>';
+    }).join('') + '</div>';
+  h += '<div class="sec">Tiền đã thu ' + esc(L.n) + '</div><div class="card">' +
+    '<div class="kv"><span>Đã thu (kể cả thu nợ cũ)</span><b class="green">' + fmtMoney(r.cash) + '</b></div>' +
+    '<div class="kv sub"><span>💵 Tiền mặt</span><b>' + fmtMoney(r.byM.cash) + '</b></div>' +
+    '<div class="kv sub"><span>🏦 Chuyển khoản</span><b>' + fmtMoney(r.byM.bank) + '</b></div>' +
+    (r.byM[''] ? '<div class="kv sub"><span>chưa ghi cách trả</span><b>' + fmtMoney(r.byM['']) + '</b></div>' : '') +
+    '<div class="kv"><span class="wrap">Khách còn nợ (đơn trong kỳ)</span><b class="' + (r.debt ? 'orange' : '') + '">' + fmtMoney(r.debt) + (r.debtN ? ' · ' + r.debtN + ' đơn' : '') + '</b></div>' +
+    (r.vat ? '<div class="kv"><span class="wrap">VAT thu hộ (không tính vào doanh thu)</span><b>' + fmtMoney(r.vat) + '</b></div>' : '') + '</div>';
+  h += '<div class="row" style="margin-top:16px"><button type="button" class="btn tinted" data-sact="exp">＋ Ghi khoản chi</button><button type="button" class="btn tinted" data-sact="copy">📋 Chép báo cáo</button></div>' +
+    '<p class="set-note"><b>Vốn hàng</b> lấy từ giá vốn đã điền ở từng món → <b>không ghi tiền nhập hàng</b> vào Chi phí nữa (sẽ bị trừ 2 lần). <b>Chi</b> = lương thợ + thuê thợ ngoài + chi tiệm (ăn uống, xăng…) + chi gia đình (chợ, biếu cha mẹ…). Tiền đưa vợ không nằm ở đây — xem ở <b>Tiết kiệm</b>.</p>';
+  $('#bSum').innerHTML = h;
+}
+function rpText() {
+  const p = rpState(), rg = rpRange(p.k, p.d), r = rangeReport(rg.a, rg.b), L = rpLabel(p.k, p.d);
+  return [
+    'BÁO CÁO ' + L.t.toUpperCase() + ' – ' + str(state.settings.shopName).trim(),
+    'Làm được: ' + r.n + ' đơn – ' + fmtMoney(r.sales),
+    'Vốn hàng: ' + fmtMoney(r.cost),
+    'Lương thợ: ' + fmtMoney(r.wages) + (r.bonus ? ' (bồi dưỡng ' + fmtMoney(r.bonus) + ')' : ''),
+    r.outLab ? 'Thuê thợ ngoài: ' + fmtMoney(r.outLab) : '',
+    'Chi tiệm: ' + fmtMoney(r.expShop),
+    'Chi gia đình: ' + fmtMoney(r.expHome),
+    (r.left < 0 ? 'LỖ: ' : 'LỜI: ') + sMoney(r.left),
+    'Đã thu: ' + fmtMoney(r.cash) + ' · Khách còn nợ: ' + fmtMoney(r.debt),
+    r.miss ? '(Còn ' + r.miss + ' món chưa nhập giá vốn)' : ''
+  ].filter(Boolean).join('\n');
+}
+
+/* ---------- Mã PIN ---------- */
+function qdMeta() { return store.get(LS_KEYS.meta, {}) || {}; }
+function qdSetMeta(o) {
+  const m = qdMeta();
+  Object.keys(o).forEach(k => { if (o[k] == null) delete m[k]; else m[k] = o[k]; });
+  store.set(LS_KEYS.meta, m);
+}
+function pinHash(p) {
+  const s = 'htqd|' + p + '|camera-hoang-thinh';
+  let h = 2166136261, g = 5381;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = Math.imul(h ^ c, 16777619) >>> 0; g = (Math.imul(g, 33) + c) >>> 0; }
+  return 'p1_' + h.toString(36) + g.toString(36);
+}
+function hasPin() { return !!qdMeta().qdPin; }
+function booksLockOn() { const m = qdMeta(); return !!(m.qdPin && m.qdBooksLock); }
+function qdLock() { state.qdOpen = false; }
+let pinFails = 0, pinWait = 0;
+function pinPad(title, msg, check, canForget) {
+  return new Promise(res => {
+    const c = document.createElement('div');
+    c.innerHTML = '<div class="pin-dots"><i></i><i></i><i></i><i></i></div><div class="pin-err" aria-live="polite"></div><div class="pin-pad">' +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => '<button type="button" data-p="' + n + '">' + n + '</button>').join('') +
+      (canForget ? '<button type="button" class="pin-x" data-p="forgot">Quên mã?</button>' : '<span></span>') +
+      '<button type="button" data-p="0">0</button><button type="button" class="pin-x" data-p="del" aria-label="Xóa 1 số">⌫</button></div>';
+    let code = '', done = false, busy = false, ui = null;
+    const dots = c.querySelectorAll('.pin-dots i'), err = c.querySelector('.pin-err'), dw = c.querySelector('.pin-dots');
+    const paint = () => dots.forEach((d, i) => d.classList.toggle('on', i < code.length));
+    const finish = v => { if (done) return; done = true; document.removeEventListener('keydown', onKey, true); if (ui) ui.close(); res(v); };
+    const press = p => {
+      if (busy || done) return;
+      if (p === 'forgot') { finish('forgot'); return; }
+      if (p === 'del') { code = code.slice(0, -1); paint(); return; }
+      if (code.length >= 4) return;
+      code += p; paint(); err.textContent = '';
+      if (code.length < 4) return;
+      busy = true;
+      setTimeout(() => {
+        busy = false;
+        const r = check(code);
+        if (r === true) { finish(code); return; }
+        err.textContent = r || 'Sai mã PIN';
+        dw.classList.remove('shake'); void dw.offsetWidth; dw.classList.add('shake');
+        code = ''; paint();
+      }, 140);
+    };
+    const onKey = e => {
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(e.key); }
+      else if (e.key === 'Backspace') { e.preventDefault(); press('del'); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(null); }
+    };
+    c.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) press(b.dataset.p); });
+    document.addEventListener('keydown', onKey, true);
+    ui = uiDialog({ title, message: msg, content: c, buttons: [{ text: 'Hủy', onClick: () => finish(null) }] });
+    ui.el.classList.add('pin-dlg');
+  });
+}
+async function qdUnlock() {
+  if (state.qdOpen) return true;
+  if (!hasPin()) return qdSetup(false);
+  const h = qdMeta().qdPin;
+  const r = await pinPad('Nhập mã PIN', 'Mã 4 số để mở Tiết kiệm', code => {
+    if (Date.now() < pinWait) return 'Sai nhiều lần — đợi ' + Math.ceil((pinWait - Date.now()) / 1000) + ' giây';
+    if (pinHash(code) === h) { pinFails = 0; return true; }
+    pinFails++;
+    if (pinFails >= 5) { pinFails = 0; pinWait = Date.now() + 30000; return 'Sai 5 lần — đợi 30 giây rồi thử lại'; }
+    return 'Sai mã PIN (' + pinFails + '/5)';
+  }, true);
+  if (r === 'forgot') return qdForgot();
+  if (!r) return false;
+  state.qdOpen = true;
+  return true;
+}
+async function qdSetup(isChange) {
+  const a = await pinPad(isChange ? 'Mã PIN mới' : 'Tạo mã PIN cho Tiết kiệm', 'Chọn 4 số anh dễ nhớ nhưng người khác khó đoán (đừng dùng năm sinh hay 4 số cuối SĐT).', () => true, false);
+  if (!a) return false;
+  const b = await pinPad('Nhập lại mã PIN', 'Gõ lại đúng 4 số vừa chọn', code => (code === a ? true : 'Không khớp — gõ lại'), false);
+  if (!b) return false;
+  qdSetMeta({ qdPin: pinHash(a) });
+  state.qdOpen = true;
+  toast('✓ Đã đặt mã PIN — tắt app hoặc rời tab Sổ Sách là tự khóa', 2800);
+  return true;
+}
+async function qdChangePin() {
+  const h = qdMeta().qdPin;
+  const old = await pinPad('Mã PIN đang dùng', 'Gõ mã cũ trước khi đổi', code => (pinHash(code) === h ? true : 'Sai mã PIN'), false);
+  if (!old) return;
+  await qdSetup(true);
+  renderBooks();
+}
+async function qdForgot() {
+  const ok = await uiConfirm('Quên mã PIN?', 'Đặt lại sẽ xóa mã cũ và tạo mã mới. Số tiền Tiết kiệm KHÔNG mất (app tự tính lại từ sổ sách).\n\nApp ghi lại giờ đặt lại mã và báo ở lần mở sau — nếu không phải anh làm, anh sẽ biết có người đã mở.', 'Đặt lại mã', true);
+  if (!ok) return false;
+  qdSetMeta({ qdPin: null, qdReset: nowIso() });
+  return qdSetup(false);
+}
+
+/* ---------- Tab “Tiết kiệm” ---------- */
+function stockValue() {
+  let v = 0;
+  state.books.stock.forEach(sk => {
+    const q = stockQty(sk);
+    if (q <= 0) return;
+    const ins = state.books.moves.filter(m => m.sk === sk.id && m.kind === 'in' && m.cost > 0).sort((a, b) => b.d.localeCompare(a.d));
+    let c = ins.length ? ins[0].cost : 0;
+    if (!c) { const q0 = state.settings.quick.find(x => sk.qids.indexOf(x.id) >= 0 && x.cost > 0); c = q0 ? q0.cost : 0; }
+    v += q * c;
+  });
+  return Math.round(v);
+}
+function renderQdPanel() {
+  const box = $('#bQd');
+  if (!hasPin()) {
+    box.innerHTML = '<div class="qdlock"><div class="ic">🔐</div><b>Đặt mã PIN cho Tiết kiệm</b><small>Tiết kiệm chỉ hiện khi gõ đúng mã 4 số. Tắt app hoặc rời tab Sổ Sách là tự khóa lại.</small><button type="button" class="btn primary block" data-q="unlock">Tạo mã PIN</button></div>';
+    return;
+  }
+  if (!state.qdOpen) {
+    box.innerHTML = '<div class="qdlock"><div class="ic">🔒</div><b>Tiết kiệm đang khóa</b><small>Gõ mã PIN 4 số để xem.</small><button type="button" class="btn primary block" data-q="unlock">Mở khóa</button></div>';
+    return;
+  }
+  const p = rpState(), t = todayStr(), m = qdMeta();
+  let h = '';
+  if (m.qdReset) h += '<div class="banner warn"><span>⚠️ Mã PIN đã bị <b>đặt lại</b> lúc ' + esc(new Date(m.qdReset).toLocaleString('vi-VN')) + '. Nếu không phải anh làm thì đã có người mở Tiết kiệm.</span><button type="button" class="btn sm tinted" data-q="ackreset">Đã biết</button></div>';
+  const cur = ['week', 'month', 'year'].map(k => ({ k, r: rangeReport(rpRange(k, t).a, rpRange(k, t).b) }));
+  const all = rangeReport('0000-01-01', '9999-12-31');
+  h += '<div class="sec" style="margin-top:14px"><span>💰 Tiền tiết kiệm của anh</span><button type="button" class="linkbtn" data-q="lock">🔒 Khóa lại</button></div><div class="tiles t2">' + cur.map(x =>
+    '<button type="button" class="tile qd' + (p.k === x.k && rpIsNow(p.k, p.d) ? ' on' : '') + '" data-rgo="' + x.k + '|now"><small>' + RP_K[x.k] + (x.k === 'year' ? ' nay' : ' này') + '</small><b class="' + (x.r.qd < 0 ? 'red' : '') + '">' + sMoney(x.r.qd) + '</b></button>').join('') +
+    '<div class="tile qd all"><small>Từ trước tới giờ</small><b class="' + (all.qd < 0 ? 'red' : '') + '">' + sMoney(all.qd) + '</b></div></div>';
+  h += rpHeadHTML();
+  const rg = rpRange(p.k, p.d), r = rangeReport(rg.a, rg.b), L = rpLabel(p.k, p.d);
+  h += '<div class="netcard qdcard' + (r.qd < 0 ? ' neg' : '') + '"><small>TIẾT KIỆM ' + esc(L.n) + '</small><b>' + sMoney(r.qd) + '</b><span>= lời − tiền đưa vợ</span></div>';
+  h += '<div class="card" style="margin-top:10px">' +
+    '<div class="kv"><span>Lời của tiệm</span><b>' + sMoney(r.shop) + '</b></div>' +
+    '<div class="kv sub"><span>đã trừ vốn hàng, lương thợ, chi tiệm</span><b></b></div>' +
+    '<div class="kv"><span>− Chi gia đình (anh tự chi)</span><b>' + fmtMoney(r.expHome) + '</b></div>' +
+    '<div class="kv"><span>− Đưa về cho vợ (' + r.voN + ' lần)</span><b>' + fmtMoney(r.expVo) + '</b></div>' +
+    '<div class="kv res total"><span>= TIẾT KIỆM</span><b class="' + (r.qd < 0 ? 'red' : 'green') + '">' + sMoney(r.qd) + '</b></div></div>';
+  if (r.qd < 0) h += '<div class="banner warn"><span>Kỳ này <b>chi + đưa vợ nhiều hơn tiền lời</b> ' + fmtMoney(-r.qd) + ' → đang lấy vào tiền tiết kiệm cũ (hoặc còn khoản chưa nhập giá vốn / chưa ghi).</span></div>';
+  /* ghi tiền đưa vợ */
+  const qf = state.qForm || (state.qForm = { a: '', d: '' });
+  h += '<div class="sec">💝 Ghi tiền đưa về cho vợ</div><div class="card">' +
+    '<label class="field"><span>Số tiền (đ)</span><input id="qAmt" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" value="' + esc(qf.a) + '"></label>' +
+    '<div class="chips catchips">' + [200000, 300000, 500000, 1000000, 2000000, 5000000].map(a => '<button type="button" class="chip" data-qa="' + a + '">' + fmtNum(a) + '</button>').join('') + '</div>' +
+    '<label class="field"><span>Ngày đưa</span><input id="qDate" type="date" value="' + (parseYMD(qf.d) ? qf.d : t) + '"></label>' +
+    '<button type="button" class="btn primary block" data-q="addvo">＋ Ghi tiền đưa vợ</button></div>';
+  const vos = state.books.expenses.filter(e => e.cat === 'vo' && e.d >= rg.a && e.d <= rg.b).sort((a, b) => b.d.localeCompare(a.d) || b.u.localeCompare(a.u));
+  if (vos.length) h += '<div class="month-h"><span>Đã đưa vợ ' + esc(L.n) + '</span><span>' + fmtMoney(r.expVo) + '</span></div><div class="hlist">' + vos.map(e =>
+    '<button type="button" class="hrow" data-x="' + esc(e.id) + '"><div class="m"><div class="n">' + DOW_VN[dowOf(e.d)] + ', ' + ymdToDisplay(e.d) + '</div>' + (e.note ? '<div class="s">' + esc(e.note) + '</div>' : '') + '</div><div class="r"><div class="t">' + fmtMoney(e.a) + '</div></div></button>').join('') + '</div>';
+  /* từng phần của kỳ */
+  const parts = rpParts(p.k, p.d).map(x => Object.assign(x, { r: rangeReport(x.a, x.b) }));
+  h += '<div class="sec"><span>' + (p.k === 'week' ? 'Từng ngày' : p.k === 'month' ? 'Từng tuần' : 'Từng tháng') + '</span></div><div class="card ptab p3">' +
+    '<div class="pr ph"><span></span><span>Lời</span><span>Đưa vợ</span><span>Tiết kiệm</span></div>' + parts.map(x => {
+      const em = x.r.empty, tag = x.go ? 'button type="button" data-rgo="' + x.go + '"' : 'div';
+      return '<' + tag + ' class="pr' + (em ? ' em' : '') + (x.a <= t && x.b >= t ? ' cur' : '') + '"><span>' + esc(x.t) + '</span><span>' + (em ? '–' : fmtShort(x.r.left)) + '</span><span>' + (em || !x.r.expVo ? '–' : fmtShort(x.r.expVo)) + '</span><b class="' + (x.r.qd < 0 ? 'red' : 'green') + '">' + (em ? '–' : fmtShort(x.r.qd)) + '</b></' + (x.go ? 'button' : 'div') + '>';
+    }).join('') + '</div>';
+  /* vì sao tiền thật trong túi có thể khác */
+  const custDebt = state.invoices.reduce((a, i) => a + debtOf(i), 0), sv = stockValue();
+  const myDebt = state.books.loans.reduce((a, l) => a + loanLeft(l), 0);
+  if (custDebt || sv || myDebt) {
+    h += '<div class="sec">Tiền thật trong túi có thể ít hơn vì</div><div class="card">' +
+      (custDebt ? '<div class="kv"><span class="wrap">Khách còn nợ, chưa thu (mọi tháng)</span><b class="orange">' + fmtMoney(custDebt) + '</b></div>' : '') +
+      (sv ? '<div class="kv"><span class="wrap">Hàng tồn kho đang giữ tiền (ước tính)</span><b>' + fmtMoney(sv) + '</b></div>' : '') +
+      (myDebt ? '<div class="kv"><span class="wrap">Mình đang nợ người ta</span><b class="red">' + fmtMoney(myDebt) + '</b></div>' +
+        '<div class="kv res"><span class="wrap">Tiết kiệm từ trước tới giờ − nợ phải trả</span><b class="' + (all.qd - myDebt < 0 ? 'red' : 'green') + '">' + sMoney(all.qd - myDebt) + '</b></div>' : '') + '</div>';
+  }
+  h += '<div class="sec">Bảo mật</div><div class="card">' +
+    '<label class="chk" style="margin-top:0"><input type="checkbox" data-q="blk"' + (m.qdBooksLock ? ' checked' : '') + '><span><b>Khóa luôn cả tab Sổ Sách</b> — người khác cầm máy không xem được lời lỗ, chi phí, sổ nợ.</span></label>' +
+    '<div class="row" style="margin-top:12px"><button type="button" class="btn sm tinted" data-q="lock">🔒 Khóa lại</button><button type="button" class="btn sm tinted" data-q="chpin">Đổi mã PIN</button></div></div>' +
+    '<p class="set-note">Tiết kiệm = <b>Lời</b> (doanh thu − vốn hàng − lương thợ − chi tiệm − chi gia đình) <b>− tiền đưa vợ</b>. App tự tính, anh chỉ cần ghi đủ chi phí và tiền đưa vợ. Tiền mượn nợ / trả nợ không tính vào đây. Mã PIN chỉ lưu trên máy này (iPhone và máy tính đặt riêng); không nằm trong hóa đơn, báo cáo chép hay file gửi khách.</p>';
+  box.innerHTML = h;
+}
+function addVo() {
+  const qf = state.qForm || { a: '', d: '' };
+  const a = parseInt(onlyDigits(qf.a) || '0', 10);
+  if (!(a > 0)) { toast('Nhập số tiền đưa vợ'); const el = $('#qAmt'); if (el) el.focus(); return; }
+  const d = parseYMD(qf.d) ? qf.d : todayStr();
+  state.books.expenses.push({ id: bookId('e_'), d, a, cat: 'vo', note: '', u: nowIso() });
+  saveBooks();
+  state.qForm = { a: '', d: qf.d };
+  const el = $('#qAmt'); if (el) el.blur();
+  renderBooks();
+  toast('✓ Đã ghi đưa vợ ' + fmtMoney(a));
+}
+
+/* ---------- Sổ nợ: tiền MÌNH đi mượn ---------- */
+function sanLoan(x) {
+  if (!x || typeof x !== 'object' || !x.id || !parseYMD(str(x.d))) return null;
+  const pays = (Array.isArray(x.pays) ? x.pays : []).filter(q => q && parseYMD(str(q.d))).map(q => ({ d: str(q.d), a: max0(q.a) })).filter(q => q.a > 0);
+  return { id: str(x.id), who: str(x.who), phone: str(x.phone), a: max0(x.a), d: str(x.d), due: parseYMD(str(x.due)) ? str(x.due) : '', note: str(x.note), pays, u: str(x.u) };
+}
+function loanPaid(l) { return l.pays.reduce((s, q) => s + q.a, 0); }
+function loanLeft(l) { return Math.max(0, l.a - loanPaid(l)); }
+function loanState(l, t) {
+  t = t || todayStr();
+  if (!loanLeft(l)) return { k: 'done', t: 'Đã trả xong' };
+  if (!l.due) return { k: 'none', t: 'Chưa hẹn ngày' };
+  const n = diffDays(t, l.due);
+  if (n < 0) return { k: 'over', t: 'QUÁ HẠN ' + (-n) + ' ngày', n };
+  if (n === 0) return { k: 'today', t: 'HÔM NAY phải trả', n };
+  if (n === 1) return { k: 'soon', t: 'NGÀY MAI phải trả', n };
+  if (n <= 3) return { k: 'soon', t: 'Còn ' + n + ' ngày', n };
+  return { k: 'ok', t: 'Còn ' + n + ' ngày', n };
+}
+function loansDue() { const t = todayStr(); return state.books.loans.filter(l => { const k = loanState(l, t).k; return k === 'over' || k === 'today' || k === 'soon'; }); }
+function loanCardHTML(l, t) {
+  const s = loanState(l, t), paid = loanPaid(l), done = s.k === 'done';
+  return '<div class="loan ' + s.k + '" data-ln="' + esc(l.id) + '"><div class="loan-top"><div class="m"><b>' + esc(l.who || 'Không ghi tên') + '</b><small>Mượn ' + ymdToDisplay(l.d) + ' · ' + fmtMoney(l.a) + (l.phone ? ' · ' + esc(l.phone) : '') + '</small>' + (l.note ? '<small>' + esc(l.note) + '</small>' : '') + '</div>' +
+    '<div class="loan-q"><b>' + (done ? '✓' : fmtMoney(loanLeft(l))) + '</b><small>' + (done ? 'đã trả xong' : paid ? 'còn nợ · đã trả ' + fmtShort(paid) : 'còn nợ') + '</small></div></div>' +
+    (done ? '' : '<div class="loan-due"><span>' + (l.due ? '📅 Hẹn trả ' + DOW_VN[dowOf(l.due)] + ', ' + ymdToDisplay(l.due) : '📅 Chưa hẹn ngày trả') + '</span><b>' + esc(s.t) + '</b></div>') +
+    '<div class="row">' + (done ? '' : '<button type="button" class="btn sm primary" data-l="pay">✓ Trả nợ</button>' + (l.due ? '<button type="button" class="btn sm tinted" data-l="cal">📅 Nhắc trên Lịch</button>' : '')) +
+    '<button type="button" class="btn sm tinted" data-l="edit">Sửa</button></div></div>';
+}
+function renderLoanPanel() {
+  const t = todayStr();
+  const act = state.books.loans.filter(l => loanLeft(l) > 0).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.d.localeCompare(b.d));
+  const done = state.books.loans.filter(l => !loanLeft(l)).sort((a, b) => b.u.localeCompare(a.u));
+  const total = act.reduce((s, l) => s + loanLeft(l), 0), due = loansDue();
+  let h = '<div class="card" style="margin-top:12px"><div class="bigsum"><span><b style="font-size:15px;color:var(--text);font-weight:800">Mình đang nợ người ta</b></span><b class="' + (total ? '' : 'zero') + '">' + fmtMoney(total) + '</b>' +
+    '<small>' + act.length + ' khoản chưa trả xong' + (due.length ? ' · <b style="color:var(--red)">' + due.length + ' khoản tới hạn / quá hạn</b>' : '') + '</small></div>' +
+    '<button type="button" class="btn primary block" data-l="add" style="margin-top:12px">＋ Ghi khoản mượn nợ</button></div>';
+  if (!act.length) h += emptyHTML('Không nợ ai', 'Khi mượn tiền ai, bấm “Ghi khoản mượn nợ” và chọn ngày hẹn trả — tới hạn app sẽ nhắc.');
+  act.forEach(l => { h += loanCardHTML(l, t); });
+  if (done.length) {
+    h += '<button type="button" class="linkbtn" data-l="done" style="margin-top:6px">' + (state.loanShowDone ? '▾ Ẩn' : '▸ Xem') + ' khoản đã trả xong (' + done.length + ')</button>';
+    if (state.loanShowDone) done.forEach(l => { h += loanCardHTML(l, t); });
+  }
+  h += '<p class="set-note"><b>Nhắc nợ:</b> khoản tới hạn (còn ≤ 3 ngày) hiện chấm cam ở tab Sổ Sách, và mỗi ngày mở app lần đầu sẽ hiện bảng nhắc khi có khoản quá hạn / hôm nay / ngày mai phải trả.<br>Muốn <b>iPhone tự báo</b> kể cả khi không mở app: bấm <b>📅 Nhắc trên Lịch</b> → chọn <b>Lịch</b> (nếu không thấy: <b>Lưu vào Tệp</b>, mở tệp đó → <b>Thêm tất cả</b>). Lịch báo trước 1 ngày và 8 giờ sáng ngày hẹn.<br>Tiền mượn và tiền trả nợ <b>không</b> tính vào lời hay tiết kiệm.</p>';
+  $('#bLoan').innerHTML = h;
+}
+function loanById(id) { return state.books.loans.find(x => x.id === id); }
+function loanDialog(l) {
+  const isNew = !l, t = todayStr();
+  const v = l || { who: '', phone: '', a: 0, d: t, due: '', note: '', pays: [] };
+  const c = document.createElement('div');
+  c.innerHTML =
+    '<label class="field"><span>Mượn của ai</span><input id="lWho" type="text" autocomplete="off" placeholder="VD: Anh Tuấn, đại lý ABC" value="' + esc(v.who) + '"></label>' +
+    '<label class="field"><span>Số tiền mượn (đ)</span><input id="lAmt" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" value="' + (v.a ? fmtNum(v.a) : '') + '"></label>' +
+    '<label class="field"><span>Ngày mượn</span><input id="lD" type="date" value="' + v.d + '"></label>' +
+    '<label class="field"><span>Hẹn trả ngày</span><input id="lDue" type="date" value="' + v.due + '"></label>' +
+    '<div class="chips catchips" id="lDueQ"><button type="button" class="chip" data-dd="7">+7 ngày</button><button type="button" class="chip" data-dd="15">+15 ngày</button><button type="button" class="chip" data-dm="1">+1 tháng</button><button type="button" class="chip" data-dm="3">+3 tháng</button></div>' +
+    '<label class="field"><span>SĐT (tùy chọn)</span><input id="lPh" type="tel" autocomplete="off" value="' + esc(v.phone) + '"></label>' +
+    '<label class="field"><span>Ghi chú (tùy chọn)</span><input id="lNote" type="text" autocomplete="off" placeholder="VD: mượn nhập hàng camera" value="' + esc(v.note) + '"></label>' +
+    (l && l.pays.length ? '<div class="dnote" style="text-align:left">Đã trả: ' + l.pays.map(q => shortDM(q.d) + ' ' + fmtMoney(q.a)).join(' · ') + '</div>' : '');
+  c.querySelector('#lAmt').addEventListener('input', e => moneyInput(e.target));
+  c.querySelector('#lDueQ').addEventListener('click', e => {
+    const b = e.target.closest('.chip');
+    if (!b) return;
+    const base = parseYMD(c.querySelector('#lD').value) ? c.querySelector('#lD').value : t;
+    c.querySelector('#lDue').value = b.dataset.dd ? addDaysYMD(base, +b.dataset.dd) : addMonthsYMD(base, +b.dataset.dm);
+  });
+  const btns = [{
+    text: isNew ? 'Lưu khoản nợ' : 'Lưu', style: 'bold', onClick: dlg => {
+      const a = parseInt(onlyDigits(dlg.querySelector('#lAmt').value) || '0', 10);
+      if (!(a > 0)) { toast('Nhập số tiền mượn'); return false; }
+      const who = dlg.querySelector('#lWho').value.trim();
+      if (!who) { toast('Nhập tên người cho mượn'); return false; }
+      const d = parseYMD(dlg.querySelector('#lD').value) ? dlg.querySelector('#lD').value : t;
+      const due = dlg.querySelector('#lDue').value;
+      const o = { who, phone: dlg.querySelector('#lPh').value.trim(), a, d, due: parseYMD(due) ? due : '', note: dlg.querySelector('#lNote').value.trim(), u: nowIso() };
+      if (isNew) state.books.loans.push(Object.assign({ id: bookId('l_'), pays: [] }, o));
+      else Object.assign(l, o);
+      saveBooks(); renderBooks(); refreshStockUI();
+      toast(isNew ? '✓ Đã ghi nợ ' + fmtMoney(a) + (o.due ? ' · hẹn trả ' + shortDM(o.due) : '') : 'Đã sửa');
+    }
+  }];
+  if (!isNew && l.pays.length) btns.push({
+    text: 'Xóa lần trả gần nhất', onClick: () => {
+      const q = l.pays.slice().sort((x, y) => x.d.localeCompare(y.d)).pop();
+      l.pays.splice(l.pays.indexOf(q), 1); l.u = nowIso();
+      saveBooks(); renderBooks(); refreshStockUI();
+      toast('Đã xóa lần trả ' + fmtMoney(q.a));
+    }
+  });
+  if (!isNew) btns.push({
+    text: 'Xóa khoản nợ', style: 'destructive', onClick: () => {
+      state.books.loans = state.books.loans.filter(x => x.id !== l.id);
+      tombIds([l.id]);
+      saveBooks(); renderBooks(); refreshStockUI();
+      snackbar('Đã xóa khoản nợ ' + (l.who || ''), 'Hoàn tác', () => {
+        state.books.loans.push(Object.assign({}, l, { id: bookId('l_'), u: nowIso() }));
+        saveBooks(); renderBooks(); refreshStockUI();
+      });
+    }
+  });
+  btns.push({ text: 'Hủy' });
+  uiDialog({ title: isNew ? 'Ghi khoản mượn nợ' : 'Sửa khoản nợ', content: c, stack: true, buttons: btns });
+}
+function loanPayDialog(l) {
+  const left = loanLeft(l);
+  const c = document.createElement('div');
+  c.innerHTML = '<label class="field"><span>Số tiền trả (đ)</span><input id="pAmt" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + fmtNum(left) + '"></label>' +
+    '<label class="field"><span>Ngày trả</span><input id="pD" type="date" value="' + todayStr() + '"></label>' +
+    '<label class="field"><span>Hẹn trả phần còn lại (nếu trả chưa hết)</span><input id="pDue" type="date" value="' + l.due + '"></label>';
+  c.querySelector('#pAmt').addEventListener('input', e => moneyInput(e.target));
+  uiDialog({
+    title: 'Trả nợ ' + (l.who || ''), message: 'Còn nợ ' + fmtMoney(left), content: c, stack: true,
+    buttons: [{
+      text: 'Ghi đã trả', style: 'bold', onClick: dlg => {
+        const a = Math.min(left, parseInt(onlyDigits(dlg.querySelector('#pAmt').value) || '0', 10));
+        if (!(a > 0)) { toast('Nhập số tiền trả'); return false; }
+        const d = parseYMD(dlg.querySelector('#pD').value) ? dlg.querySelector('#pD').value : todayStr();
+        const due = dlg.querySelector('#pDue').value;
+        l.pays.push({ d, a });
+        if (parseYMD(due)) l.due = due;
+        l.u = nowIso();
+        saveBooks(); renderBooks(); refreshStockUI();
+        toast(loanLeft(l) ? '✓ Đã trả ' + fmtMoney(a) + ' · còn ' + fmtMoney(loanLeft(l)) : '🎉 Đã trả xong nợ ' + (l.who || ''), 2600);
+      }
+    }, { text: 'Hủy' }]
+  });
+}
+function icsEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function loanIcs(l) {
+  const ds = l.due.replace(/-/g, ''), st = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const sum = 'Trả nợ ' + (l.who || '') + ' ' + fmtMoney(loanLeft(l));
+  const desc = 'Mượn ngày ' + ymdToDisplay(l.d) + ': ' + fmtMoney(l.a) + '. Còn nợ ' + fmtMoney(loanLeft(l)) + '.' + (l.note ? ' ' + l.note : '') + ' (App Hóa Đơn ' + str(state.settings.shopName).trim() + ')';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Camera Hoang Thinh//Hoa Don//VI', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VEVENT', 'UID:' + l.id + '-' + ds + '@hoadon-hoangthinh', 'DTSTAMP:' + st, 'DTSTART:' + ds + 'T080000', 'DTEND:' + ds + 'T083000',
+    'SUMMARY:' + icsEsc(sum), 'DESCRIPTION:' + icsEsc(desc),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('Ngày mai: ' + sum), 'TRIGGER:-P1D', 'END:VALARM',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('Hôm nay: ' + sum), 'TRIGGER:PT0M', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+/* gọi NGAY trong sự kiện bấm (giữ user gesture cho navigator.share trên Safari) */
+function loanCal(l) {
+  if (!l.due) { toast('Chưa có ngày hẹn trả'); return; }
+  const name = 'NhacTraNo_' + (fold(l.who || 'no').replace(/[^a-z0-9]+/g, '') || 'no') + '_' + l.due.replace(/-/g, '') + '.ics';
+  const blob = new Blob([loanIcs(l)], { type: 'text/calendar' });
+  try {
+    const f = new File([blob], name, { type: 'text/calendar' });
+    if (navigator.canShare && navigator.share && navigator.canShare({ files: [f] })) {
+      navigator.share({ files: [f] }).catch(() => {});
+      return;
+    }
+  } catch (e) { /* bỏ qua, tải tệp */ }
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  toast('Đã tải tệp nhắc nợ — mở tệp để thêm vào Lịch', 2800);
+}
+/* mỗi ngày nhắc 1 lần (lần mở app đầu tiên) khi có khoản quá hạn / hôm nay / ngày mai phải trả */
+function loanRemind() {
+  if (isWorker()) return;
+  const t = todayStr();
+  const list = state.books.loans.filter(l => { const s = loanState(l, t); return s.k === 'over' || s.k === 'today' || (s.k === 'soon' && s.n === 1); });
+  if (!list.length || qdMeta().loanRemind === t) return;
+  qdSetMeta({ loanRemind: t });
+  uiDialog({
+    title: '🔔 Nhắc trả nợ',
+    message: list.map(l => '• ' + (l.who || 'Không tên') + ': ' + fmtMoney(loanLeft(l)) + ' — ' + loanState(l, t).t.toLowerCase()).join('\n'),
+    buttons: [{ text: 'Xem sổ nợ', style: 'bold', onClick: () => { openBooks(null, 'loan'); } }, { text: 'Để sau' }]
+  });
+}
+
+function setupMoney() {
+  const vB = $('#view-books');
+  $('#bSum').addEventListener('click', e => {
+    if (rpClick(e)) return;
+    const b = e.target.closest('[data-sact]');
+    if (!b) return;
+    if (b.dataset.sact === 'exp') { state.bTab = 'exp'; state.bMonth = ymOf(todayStr()); renderBooks(); window.scrollTo(0, 0); }
+    else if (b.dataset.sact === 'copy') { copyText(rpText()); toast('✓ Đã chép báo cáo — dán vào Zalo / Ghi chú', 2600); }
+  });
+  $('#bQd').addEventListener('click', e => {
+    if (rpClick(e)) return;
+    const qa = e.target.closest('[data-qa]');
+    if (qa) { const el = $('#qAmt'); state.qForm.a = fmtNum(parseInt(qa.dataset.qa, 10)); if (el) el.value = state.qForm.a; return; }
+    const x = e.target.closest('[data-x]');
+    if (x) { expenseDialog(x.dataset.x); return; }
+    const b = e.target.closest('[data-q]');
+    if (!b || b.tagName === 'INPUT') return;
+    const q = b.dataset.q;
+    if (q === 'unlock') qdUnlock().then(() => renderBooks());
+    else if (q === 'lock') { qdLock(); if (booksLockOn()) showTab('create'); else { renderBooks(); window.scrollTo(0, 0); } }
+    else if (q === 'chpin') qdChangePin();
+    else if (q === 'addvo') addVo();
+    else if (q === 'ackreset') { qdSetMeta({ qdReset: null }); renderBooks(); }
+  });
+  $('#bQd').addEventListener('change', e => {
+    const el = e.target;
+    if (el.id === 'qDate') { if (!state.qForm) state.qForm = { a: '', d: '' }; state.qForm.d = el.value; }
+    else if (el.dataset && el.dataset.q === 'blk') {
+      qdSetMeta({ qdBooksLock: el.checked ? true : null });
+      toast(el.checked ? '🔒 Mở tab Sổ Sách sẽ phải gõ mã PIN' : 'Đã bỏ khóa tab Sổ Sách (Tiết kiệm vẫn khóa)', 2600);
+    }
+  });
+  $('#bQd').addEventListener('input', e => {
+    if (e.target.id !== 'qAmt') return;
+    moneyInput(e.target);
+    if (!state.qForm) state.qForm = { a: '', d: '' };
+    state.qForm.a = e.target.value;
+  });
+  $('#bQd').addEventListener('keydown', e => { if (e.target.id === 'qAmt' && e.key === 'Enter') { e.preventDefault(); addVo(); } });
+  $('#bLoan').addEventListener('click', e => {
+    const b = e.target.closest('[data-l]');
+    if (!b) return;
+    const a = b.dataset.l;
+    if (a === 'add') { loanDialog(null); return; }
+    if (a === 'done') { state.loanShowDone = !state.loanShowDone; renderBooks(); return; }
+    const card = b.closest('[data-ln]'), l = card && loanById(card.dataset.ln);
+    if (!l) return;
+    if (a === 'pay') loanPayDialog(l);
+    else if (a === 'cal') loanCal(l);
+    else if (a === 'edit') loanDialog(l);
+  });
+  void vB;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      const was = state.qdOpen;
+      qdLock();
+      if (state.tab === 'books') {
+        if (booksLockOn()) showTab('create');
+        else if (was && state.bTab === 'qd') renderBooks();
+      }
+    } else if (!isWorker()) setTimeout(loanRemind, 600);
+  });
+  setTimeout(loanRemind, 1200);
+}
+
 function applyCostVis() {
   document.body.classList.toggle('nocost', !!state.hideCost);
   $('#btnCostToggle').textContent = state.hideCost ? '👁 Hiện giá vốn' : '🙈 Ẩn giá vốn';
@@ -4918,6 +5618,9 @@ function closeSheet(sel) {
 }
 function showTab(name, fromTap) {
   if (['create', 'history', 'books', 'settings'].indexOf(name) < 0) name = 'create';
+  /* v2.1: bật “Khóa luôn cả tab Sổ Sách” → phải gõ mã PIN */
+  if (name === 'books' && state.tab !== 'books' && booksLockOn() && !state.qdOpen) { qdUnlock().then(ok => { if (ok) showTab('books'); }); return; }
+  if (state.tab === 'books' && name !== 'books') qdLock();
   if (state.tab === name) {
     if (fromTap) window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
@@ -5543,8 +6246,6 @@ function renderInboxCard() {
   const el = $('#inboxInfo');
   if (!el) return;
   const cfg = inboxCfg();
-  /* máy của chủ tiệm (đã bật đồng bộ sổ hoặc nhận đơn thợ) → ẩn mục “Đây là điện thoại của thợ?” cho khỏi bấm nhầm */
-  document.body.classList.toggle('owner', !isWorker() && !!(cfg || store.get(SYNC_KEYS.cfg, null)));
   $('#inboxSetup').hidden = !!cfg;
   $('#inboxOn').hidden = !cfg;
   if (!cfg) { el.innerHTML = 'Chưa bật. Thợ chưa gửi đơn được cho anh.'; return; }
@@ -5728,6 +6429,7 @@ function init() {
   setupSheets();
   setupCrop();
   setupBooks();
+  setupMoney(); /* v2.1 */
   applyCostVis();
   renderQuick();
   renderForm();
