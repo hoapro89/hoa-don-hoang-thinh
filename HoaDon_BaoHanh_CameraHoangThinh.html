@@ -904,6 +904,7 @@ button.tile:active{opacity:.75}
     </div>
     <div id="syncOnBox" hidden>
       <button type="button" class="btn primary block" id="btnSyncNow" style="margin-top:12px">Đồng bộ ngay</button>
+      <button type="button" class="btn tinted block" id="btnSyncCheck" style="margin-top:10px">🔍 Kiểm tra 2 máy có khớp dữ liệu không</button>
       <button type="button" class="linkbtn" id="btnSyncOff">Tắt đồng bộ trên máy này</button>
     </div>
   </div>
@@ -1078,7 +1079,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -3258,6 +3259,8 @@ function renderSearch(q, box, today) {
     box.innerHTML = '<div class="search-hint">Gõ thêm số… (ít nhất 3 số — thường là <b>4 số cuối</b> SĐT của khách)</div>';
     return;
   }
+  const qh = quoteSearchHTML(Q, today); /* v2.4: tìm cả báo giá */
+  if (!r.list.length && qh) { box.innerHTML = qh; return; }
   if (!r.list.length) {
     box.innerHTML = emptyHTML('Không tìm thấy', Q.isNum
       ? 'Không có khách nào có SĐT chứa “' + Q.dq + '”. Kiểm tra lại số, hoặc bấm “Tìm tên” để tìm theo tên khách.'
@@ -3278,7 +3281,7 @@ function renderSearch(q, box, today) {
       '<div class="hlist">' + rows.map(x => histRowHTML(x.inv, today, { Q, how: x.how })).join('') + '</div>';
   });
   if (r.list.length > shown.length) html += '<button type="button" class="btn tinted block" id="hMore" style="margin-top:14px">Xem thêm (' + (r.list.length - shown.length) + ' đơn)</button>';
-  box.innerHTML = html;
+  box.innerHTML = html + qh;
 }
 
 /* ---------- Chi tiết hóa đơn + trạng thái bảo hành từng thiết bị ---------- */
@@ -5301,6 +5304,7 @@ function renderSumPanel() {
     (r.vat ? '<div class="kv"><span class="wrap">VAT thu hộ (không tính vào doanh thu)</span><b>' + fmtMoney(r.vat) + '</b></div>' : '') + '</div>';
   if (r.oldSum) h += '<div class="card oldpay tap" data-det="oldpay" style="margin-top:10px"><div class="kv" style="border:0;padding:0"><span class="wrap">📥 Thu nợ của đơn kỳ trước <small>(không tính vào ' + esc(L.n) + ')</small></span><b>' + fmtMoney(r.oldSum) + ' ›</b></div></div>';
   h += '<div class="row" style="margin-top:16px"><button type="button" class="btn tinted" data-sact="exp">＋ Ghi khoản chi</button><button type="button" class="btn tinted" data-sact="copy">📋 Chép báo cáo</button></div>' +
+    '<button type="button" class="btn tinted block" data-sact="xlsx" style="margin-top:10px">📊 Xuất Excel cả năm ' + p.d.slice(0, 4) + '</button>' +
     '<p class="set-note"><b>Vốn hàng</b> lấy từ giá vốn đã điền ở từng món → <b>không ghi tiền nhập hàng</b> vào Chi phí nữa (sẽ bị trừ 2 lần). <b>Chi</b> = lương thợ + thuê thợ ngoài + chi tiệm (ăn uống, xăng…) + chi gia đình (chợ, biếu cha mẹ…). Tiền đưa vợ không nằm ở đây — xem ở <b>Tiết kiệm</b>.</p>';
   $('#bSum').innerHTML = h;
 }
@@ -5979,6 +5983,169 @@ function markQuoteWon(inv) {
   setTimeout(() => toast('✓ Báo giá ' + q.no + ' đã chốt → hóa đơn ' + inv.id, 3200), 1200);
 }
 
+/* =========================================================
+   5e. v2.4 — Mở khi mất mạng (sw.js), kiểm tra 2 máy khớp dữ liệu, tìm báo giá, xuất Excel
+   ========================================================= */
+/* ---------- Mã dữ liệu: 2 máy có cùng mã = dữ liệu giống hệt ---------- */
+function fpHash(s) {
+  let h = 2166136261, g = 5381;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = Math.imul(h ^ c, 16777619) >>> 0; g = (Math.imul(g, 33) + c) >>> 0; }
+  const t = ((h ^ g) >>> 0).toString(36).toUpperCase().padStart(7, '0').slice(-6);
+  return t.slice(0, 3) + '-' + t.slice(3);
+}
+function dataStats(invs, books) {
+  const iv = invs.map(i => i.createdAt + '|' + i.updatedAt + '|' + i.id + '|' + i.total).sort();
+  const bk = bookAll(books).map(e => e.id + '|' + e.u).sort();
+  return {
+    n: invs.length, sum: invs.reduce((s, i) => s + i.total, 0), nb: bk.length, nq: books.quotes.length,
+    code: fpHash(iv.join(';') + '#' + bk.join(';')), iset: new Set(invs.map(i => i.createdAt)), inv: invs
+  };
+}
+async function checkSyncMatch() {
+  const cfg = syncCfg();
+  if (!cfg) { uiAlert('Chưa bật đồng bộ', 'Máy này chưa bật Đồng bộ tự động nên không so được với máy kia.'); return; }
+  if (navigator.onLine === false) { uiAlert('Đang mất mạng', 'Cần có mạng để so dữ liệu với kho GitHub.'); return; }
+  toast('Đang đồng bộ rồi kiểm tra…', 2500);
+  for (let i = 0; i < 20 && sync.busy; i++) await new Promise(r => setTimeout(r, 300));
+  await syncNow(true);
+  let remote;
+  try { remote = await ghRead(cfg); } catch (e) { uiAlert('Không đọc được kho', syncErrText(e, cfg)); return; }
+  const rd = remote.data;
+  if (!rd) { uiAlert('Kho chưa có dữ liệu', 'Bấm “Đồng bộ ngay” trước rồi kiểm tra lại.'); return; }
+  const L = dataStats(state.invoices, state.books);
+  const R = dataStats(expandInvoices(rd.invoices), sanBooks(rd.books));
+  const same = L.code === R.code;
+  const onlyL = L.inv.filter(i => !R.iset.has(i.createdAt)), onlyR = R.inv.filter(i => !L.iset.has(i.createdAt));
+  const when = rd.savedAt ? new Date(rd.savedAt).toLocaleString('vi-VN') : '?';
+  const line = (t, s) => t + ': ' + s.n + ' hóa đơn · ' + fmtMoney(s.sum) + ' · ' + s.nb + ' mục sổ sách (' + s.nq + ' báo giá)\n   Mã dữ liệu: ' + s.code;
+  let msg = line('📱 Máy này', L) + '\n\n' + line('☁️ Trên kho', R) + '\n   (kho ghi lần cuối ' + when + ')\n\n';
+  if (same) msg += '✓ MÁY NÀY KHỚP VỚI KHO.\n\nMở app trên máy kia → Cài Đặt → bấm nút này. Nếu cũng ra mã ' + L.code + ' là 2 máy giống hệt nhau.';
+  else {
+    msg += '⚠️ CHƯA KHỚP.';
+    if (onlyL.length) msg += '\nChỉ có ở máy này: ' + onlyL.slice(0, 5).map(i => i.id).join(', ') + (onlyL.length > 5 ? '…' : '');
+    if (onlyR.length) msg += '\nChỉ có trên kho: ' + onlyR.slice(0, 5).map(i => i.id).join(', ') + (onlyR.length > 5 ? '…' : '');
+    if (!onlyL.length && !onlyR.length) msg += '\nSố đơn giống nhau nhưng có đơn / sổ sách vừa được sửa.';
+    msg += '\n\nBấm “Đồng bộ ngay”, đợi vài giây rồi kiểm tra lại. Vẫn lệch thì xem máy kia đã bật đồng bộ và cùng phiên bản ' + APP_VERSION + ' chưa.';
+  }
+  uiDialog({ title: same ? '✓ Dữ liệu khớp' : '⚠️ Dữ liệu chưa khớp', message: msg, buttons: same ? [{ text: 'OK', style: 'bold' }] : [{ text: 'Đồng bộ ngay', style: 'bold', onClick: () => { syncNow(true); } }, { text: 'Đóng' }] });
+}
+
+/* ---------- Tìm báo giá trong ô tìm kiếm (Lịch sử) ---------- */
+function searchQuotes(Q) {
+  if (isWorker() || !state.books.quotes.length) return [];
+  return state.books.quotes.filter(q => {
+    if (Q.isNum) return Q.dq.length >= 3 && (onlyDigits(q.customer.phone).indexOf(Q.dq) >= 0 || onlyDigits(q.no).indexOf(Q.dq) >= 0);
+    const hay = fold([q.customer.name, q.customer.phone, q.customer.address, q.no].concat(q.items.map(it => it.name)).join(' '));
+    return Q.words.length && Q.words.every(w => hay.indexOf(w) >= 0);
+  }).sort((a, b) => b.date.localeCompare(a.date));
+}
+function quoteSearchHTML(Q, today) {
+  const l = searchQuotes(Q);
+  if (!l.length) return '';
+  return '<div class="month-h"><span>📋 Báo giá khớp</span><span>' + l.length + ' báo giá</span></div><div class="hlist">' + l.slice(0, 30).map(q => quoteRowHTML(q, today)).join('') + '</div>';
+}
+
+/* ---------- Xuất Excel (.xlsx) — tự đóng gói, không thư viện ngoài ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cen = [];
+  let off = 0;
+  files.forEach(f => {
+    const nm = enc.encode(f.name), d = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(d);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, d.length, true);
+    h.setUint32(22, d.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), nm, d);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(10, 0, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true);
+    c.setUint32(20, d.length, true); c.setUint32(24, d.length, true); c.setUint16(28, nm.length, true);
+    c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), nm);
+    off += 30 + nm.length + d.length;
+  });
+  const cs = cen.reduce((s, a) => s + a.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return parts.concat(cen, [new Uint8Array(e.buffer)]);
+}
+function xEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
+function xCol(i) { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+/* sheet = { name, widths:[], rows:[[cell…]], bold:Set(chỉ số dòng in đậm) } ; cell: chuỗi | số | null */
+function sheetXml(sh) {
+  const rows = sh.rows.map((r, ri) => {
+    const b = ri === 0 || (sh.bold && sh.bold.has(ri));
+    return '<row r="' + (ri + 1) + '">' + r.map((v, ci) => {
+      if (v == null || v === '') return '';
+      const ref = xCol(ci) + (ri + 1);
+      if (typeof v === 'number') return '<c r="' + ref + '" s="' + (b ? 3 : 2) + '"><v>' + Math.round(v * 100) / 100 + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"' + (b ? ' s="1"' : '') + '><is><t xml:space="preserve">' + xEsc(v) + '</t></is></c>';
+    }).join('') + '</row>';
+  }).join('');
+  const cols = '<cols>' + sh.widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + cols + '<sheetData>' + rows + '</sheetData></worksheet>';
+}
+function buildXlsx(sheets) {
+  const NS = 'http://schemas.openxmlformats.org/', X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const files = [
+    { name: '[Content_Types].xml', data: X + '<Types xmlns="' + NS + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
+    { name: '_rels/.rels', data: X + '<Relationships xmlns="' + NS + 'package/2006/relationships"><Relationship Id="rId1" Type="' + NS + 'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', data: X + '<workbook xmlns="' + NS + 'spreadsheetml/2006/main" xmlns:r="' + NS + 'officeDocument/2006/relationships"><sheets>' + sheets.map((s, i) => '<sheet name="' + xEsc(s.name.slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', data: X + '<Relationships xmlns="' + NS + 'package/2006/relationships">' + sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="' + NS + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="' + NS + 'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: 'xl/styles.xml', data: X + '<styleSheet xmlns="' + NS + 'spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' }
+  ].concat(sheets.map((s, i) => ({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s) })));
+  return new Blob(zipStore(files), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+/* Sổ sách 1 năm → 4 trang: Tổng hợp 12 tháng, Hóa đơn, Chi phí, Lương thợ. KHÔNG có Tiết kiệm / tiền đưa vợ. */
+function yearSheets(y) {
+  const a = y + '-01-01', b = y + '-12-31';
+  const head = ['Tháng', 'Số đơn', 'Doanh thu', 'Vốn hàng', 'Lãi bán hàng', 'Lương thợ', 'Thuê thợ ngoài', 'Chi tiệm', 'Chi gia đình', 'LỜI', 'Đã thu', 'Khách còn nợ'];
+  const rowsT = [head];
+  const T = rangeReport(a, b);
+  for (let m = 1; m <= 12; m++) {
+    const g = rpRange('month', y + '-' + pad(m) + '-01'), r = rangeReport(g.a, g.b);
+    rowsT.push(['Tháng ' + m, r.n, r.sales, r.cost, r.gross, r.wages, r.outLab, r.expShop, r.expHome, r.left, r.paidIn, r.debt]);
+  }
+  rowsT.push(['CỘNG NĂM ' + y, T.n, T.sales, T.cost, T.gross, T.wages, T.outLab, T.expShop, T.expHome, T.left, T.paidIn, T.debt]);
+  const invs = invsIn(a, b);
+  const rowsI = [['Ngày', 'Mã HĐ', 'Khách hàng', 'SĐT', 'Hàng hóa', 'Doanh thu', 'VAT', 'Tổng tiền', 'Vốn hàng', 'Thuê thợ ngoài', 'Lời đơn', 'Đã trả', 'Còn nợ', 'Cách trả']];
+  invs.forEach(i => rowsI.push([ymdToDisplay(i.date), i.id, i.customer.name || 'Khách lẻ', i.customer.phone, i.items.map(it => it.qty + ' ' + it.name).join('; '), invSales(i), i.vat, i.total, invCost(i), i.outLabor || 0, invProfit(i), paidOf(i), debtOf(i), payMLabel(i.pm)]));
+  rowsI.push(['CỘNG', invs.length + ' đơn', '', '', '', T.sales, T.vat, invs.reduce((s, i) => s + i.total, 0), T.cost, T.outLab, T.sales - T.cost - T.outLab, invs.reduce((s, i) => s + paidOf(i), 0), T.debt, '']);
+  const exps = expsIn(a, b);
+  const rowsE = [['Ngày', 'Nhóm', 'Loại chi', 'Ghi chú', 'Số tiền']];
+  exps.forEach(e => rowsE.push([ymdToDisplay(e.d), catGrp(e.cat) === 'home' ? 'Gia đình' : 'Tiệm', catLabel(e.cat).replace(/^\S+\s/, ''), e.note, e.a]));
+  rowsE.push(['CỘNG', '', '', 'Tiệm ' + fmtNum(T.expShop) + ' · Gia đình ' + fmtNum(T.expHome), T.expShop + T.expHome]);
+  const ws = wagesIn(a, b);
+  const rowsW = [['Thứ 7 trả lương', 'Thợ', 'Ngày công', 'Lương 1 ngày', 'Bồi dưỡng / thưởng', 'Đã ứng', 'Lương (tính vào chi)', 'Trả thứ 7']];
+  ws.forEach(w => rowsW.push([ymdToDisplay(w.sat), workerName(w), w.days, w.rate, w.bonus, w.adv, wageGross(w), wageGross(w) - w.adv]));
+  rowsW.push(['CỘNG', '', ws.reduce((s, w) => s + w.days, 0), '', T.bonus, ws.reduce((s, w) => s + w.adv, 0), T.wages, '']);
+  return [
+    { name: 'Tổng hợp ' + y, widths: [16, 8, 14, 14, 14, 13, 13, 12, 13, 14, 14, 13], rows: rowsT, bold: new Set([rowsT.length - 1]) },
+    { name: 'Hóa đơn', widths: [11, 17, 20, 13, 40, 13, 10, 13, 13, 12, 13, 13, 12, 14], rows: rowsI, bold: new Set([rowsI.length - 1]) },
+    { name: 'Chi phí', widths: [11, 10, 26, 30, 13], rows: rowsE, bold: new Set([rowsE.length - 1]) },
+    { name: 'Lương thợ', widths: [14, 16, 10, 12, 16, 12, 18, 13], rows: rowsW, bold: new Set([rowsW.length - 1]) }
+  ];
+}
+/* gọi NGAY trong sự kiện bấm (giữ user gesture cho bảng chia sẻ iPhone) */
+function exportExcel(y) {
+  let blob;
+  try { blob = buildXlsx(yearSheets(y)); } catch (e) { console.error(e); uiAlert('Lỗi tạo file Excel', String(e && e.message || e)); return; }
+  const name = 'SoSach_' + asciiSlug(state.settings.shopName, 20) + '_' + y + '.xlsx';
+  const f = makeFile([blob], name, blob.type);
+  if (f && canShareFiles([f])) { navigator.share({ files: [f] }).then(() => toast('✓ Đã gửi / lưu file Excel')).catch(() => {}); return; }
+  downloadBlob(blob, name);
+  toast('✓ Đã tải file ' + name, 2800);
+}
+
+/* ---------- Mở app khi mất mạng: sw.js (chỉ khi chạy qua https / localhost) ---------- */
+function setupOffline() {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* bỏ qua */ }
+}
+
 function setupMoney() {
   const vB = $('#view-books');
   $('#bSum').addEventListener('click', e => {
@@ -5993,6 +6160,7 @@ function setupMoney() {
     if (!b) return;
     if (b.dataset.sact === 'exp') { state.bTab = 'exp'; state.bMonth = ymOf(todayStr()); renderBooks(); window.scrollTo(0, 0); }
     else if (b.dataset.sact === 'copy') { copyText(rpText()); toast('✓ Đã chép báo cáo — dán vào Zalo / Ghi chú', 2600); }
+    else if (b.dataset.sact === 'xlsx') exportExcel(rpState().d.slice(0, 4));
   });
   $('#bQd').addEventListener('click', e => {
     if (rpClick(e)) return;
@@ -6511,6 +6679,7 @@ function syncInit() {
   $('#btnSyncOn').addEventListener('click', enableSync);
   $('#btnSyncPaste').addEventListener('click', pasteAndEnable);
   $('#btnSyncNow').addEventListener('click', () => syncNow(true));
+  $('#btnSyncCheck').addEventListener('click', checkSyncMatch); /* v2.4 */
   $('#btnSyncOff').addEventListener('click', disableSync);
   window.addEventListener('online', () => scheduleSync(500));
   window.addEventListener('offline', () => { if (syncCfg()) setSyncState('offline'); });
@@ -6888,6 +7057,7 @@ function init() {
   setupCrop();
   setupBooks();
   setupMoney(); /* v2.1 */
+  setupOffline(); /* v2.4: mở app khi mất mạng */
   applyCostVis();
   renderQuick();
   renderForm();
