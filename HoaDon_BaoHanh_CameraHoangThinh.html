@@ -501,6 +501,15 @@ body.worker #view-settings .vhead .saved{display:none!important}
 .autosave{font-size:12.5px;font-weight:700;color:var(--green);text-transform:none;letter-spacing:0;opacity:0;transition:opacity .25s}
 .autosave.show{opacity:1}
 .dlg .field input,.dlg .field select{font-size:17px}
+/* ---------- v2.3: báo giá ---------- */
+#docKind{margin:4px 0 2px}
+#docKind button{font-size:15px}
+#docKind.locked{opacity:.55}
+body.quote-mode #docKind button.on{background:var(--brand);color:#fff}
+body.quote-mode #payBox{display:none}
+body.quote-mode .vhead h1{color:var(--brand)}
+body.worker #docKind,body.worker #quoteBanner{display:none!important}
+.badge.qopen{background:var(--brand-soft);color:var(--brand)}
 /* ---------- v2.2: bấm xem chi tiết ---------- */
 .tile.det{cursor:pointer}
 .tile.det i{color:var(--brand);font-weight:700}
@@ -618,16 +627,28 @@ button.tile:active{opacity:.75}
     <button type="button" class="hbtn" id="btnNew">＋ Đơn mới</button>
   </div>
 
+  <div class="seg seg-tall" id="docKind"><button type="button" data-k="inv" class="on">🧾 Hóa đơn bán hàng</button><button type="button" data-k="quote">📋 Báo giá</button></div>
+
+  <div class="banner info" id="quoteBanner" hidden>
+    <span>📋 Khách đã chốt báo giá <b id="fqNo"></b> → đang lập <b>hóa đơn</b>. Kiểm tra tiền cọc, ngày rồi bấm “Lưu &amp; Xuất”.</span>
+    <button type="button" class="btn sm tinted" id="btnCancelQuote">Bỏ</button>
+  </div>
+
   <div class="banner info" id="editBanner" hidden>
-    <span>✏️ Đang sửa đơn <b id="editId"></b>. Bấm “Lưu &amp; Xuất” để cập nhật đơn này.</span>
+    <span>✏️ Đang sửa <span id="editWhat">đơn</span> <b id="editId"></b>. Bấm “Lưu &amp; Xuất” để cập nhật.</span>
     <button type="button" class="btn sm tinted" id="btnCancelEdit">Thoát</button>
   </div>
 
   <div class="sec">Thông tin phiếu</div>
   <div class="card">
     <div class="grid2 idrow">
-      <div class="field"><span>Mã hóa đơn (tự động)</span><div class="idbox" id="fId"></div></div>
-      <label class="field"><span>Ngày lập</span><input id="fDate" type="date"></label>
+      <div class="field"><span id="fIdLbl">Mã hóa đơn (tự động)</span><div class="idbox" id="fId"></div></div>
+      <label class="field"><span id="fDateLbl">Ngày lập</span><input id="fDate" type="date"></label>
+    </div>
+    <div id="validBox" hidden>
+      <span class="lbl" style="display:block;margin-top:10px;font-size:13.5px;font-weight:700;color:var(--text2)">Báo giá có hiệu lực</span>
+      <div class="chips" id="validChips"></div>
+      <div class="dnote" id="validEnd" style="text-align:left;margin-top:4px"></div>
     </div>
   </div>
 
@@ -952,7 +973,7 @@ button.tile:active{opacity:.75}
     <div class="ab-total"><small id="abLabel">Tổng cộng</small><b id="abTotal">0đ</b></div>
     <button type="button" class="btn primary ab-btn" id="btnExport">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>
-      <span>Lưu &amp; Xuất Ảnh<br>Gửi Khách</span>
+      <span id="btnExportTxt">Lưu &amp; Xuất Ảnh<br>Gửi Khách</span>
     </button>
   </div>
 </div>
@@ -1057,7 +1078,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -1152,7 +1173,8 @@ const state = {
   histLimit: 60,
   searchNum: true,
   /* v1.7 */
-  books: { workers: [], wages: [], expenses: [], stock: [], moves: [], inboxRej: [], loans: [] },
+  books: { workers: [], wages: [], expenses: [], stock: [], moves: [], inboxRej: [], loans: [], quotes: [] },
+  editingQuote: null, /* v2.3: id báo giá đang sửa */
   hideCost: false,
   histFilter: 'all',
   bMonth: '',
@@ -1540,14 +1562,16 @@ function wrapLines(text, font, maxW) {
 /* Vị trí đường chân chữ trong một dòng cao (size*lhf), chừa chỗ cho dấu chồng (Ể, Ộ...) và dấu nặng */
 function baseOff(size, lhf) { return size * ((lhf - 1.25) / 2 + 0.97); }
 
-function itemWarrantyLine(it, dateStr) {
+function itemWarrantyLine(it, dateStr, isQ) {
   const m = Math.round(num(it.warranty));
+  if (m > 0 && isQ) return { text: 'Bảo hành ' + m + ' tháng', color: IC.green };
   if (m > 0) return { text: 'BH ' + m + ' tháng · đến ' + ymdToDisplay(addMonthsYMD(dateStr, m)), color: IC.green };
   return { text: 'Không bảo hành', color: IC.text3 };
 }
 
 function buildInvoiceLayout(inv, S, qrImgs) {
   const W = INV_W, M = 50, CW = W - 2 * M;
+  const isQ = !!inv.isQuote; /* v2.3: BẢNG BÁO GIÁ */
   const ops = [];
   let y = 0;
   const text = (s, x, yb, font, color, align, maxW) => ops.push({ t: 'text', s, x, y: yb, font, color, align: align || 'left', maxW });
@@ -1636,10 +1660,10 @@ function buildInvoiceLayout(inv, S, qrImgs) {
   y += 30;
 
   /* ---- 2. Tiêu đề phiếu ---- */
-  y = para('HÓA ĐƠN BÁN HÀNG & BẢO HÀNH', M, y, CW, 44, { weight: 800, align: 'center', color: IC.text, lh: 1.28 });
+  y = para(isQ ? 'BẢNG BÁO GIÁ' : 'HÓA ĐƠN BÁN HÀNG & BẢO HÀNH', M, y, CW, isQ ? 52 : 44, { weight: 800, align: 'center', color: isQ ? IC.brandDark : IC.text, lh: 1.28 });
   y += 4;
   /* dùng khoảng trắng không ngắt (U+00A0) để giữ khoảng cách giữa "Số" và "Ngày lập" */
-  y = para('Số: ' + inv.id + '\u00A0\u00A0\u00A0•\u00A0\u00A0\u00A0Ngày lập: ' + ymdToDisplay(inv.date), M, y, CW, 27, { align: 'center', color: IC.text2 });
+  y = para('Số: ' + inv.id + '\u00A0\u00A0\u00A0•\u00A0\u00A0\u00A0' + (isQ ? 'Ngày báo giá: ' : 'Ngày lập: ') + ymdToDisplay(inv.date), M, y, CW, 27, { align: 'center', color: IC.text2 });
   y += 22;
 
   /* ---- 3. Khách hàng ---- */
@@ -1685,7 +1709,7 @@ function buildInvoiceLayout(inv, S, qrImgs) {
     const nameLines2 = wrapLines(str(it.name).trim() || '(Không tên)', cfont(27, 600), innerW);
     const note = str(it.note).trim();
     const noteLines = note ? wrapLines(note, cfont(23, 400, true), innerW) : [];
-    const wInfo = itemWarrantyLine(it, inv.date);
+    const wInfo = itemWarrantyLine(it, inv.date, isQ);
     const bhLines = wrapLines(wInfo.text, cfont(22, 600), innerW);
     const unitLines = wrapLines(str(it.unit).trim(), cfont(25), cols[2].w - 12);
     const nameBlockH = paraH(nameLines2, 27, L1) + (noteLines.length ? 4 + paraH(noteLines, 23, L1) : 0) + 6 + paraH(bhLines, 22, L1);
@@ -1785,6 +1809,16 @@ function buildInvoiceLayout(inv, S, qrImgs) {
   totBg.h = yy - y;
   y = yy + 24;
 
+  /* ---- 5b. v2.3: hạn báo giá ---- */
+  if (isQ) {
+    const pp = 24, tw2 = CW - 2 * pp;
+    const bg = rect(M, y, CW, 0, { fill: IC.blueBg, stroke: IC.blueLine, lw: 2, r: 18 });
+    let vy = para('⏳ Báo giá có hiệu lực đến hết ngày ' + ymdToDisplay(addDaysYMD(inv.date, inv.valid || 7)) + ' (' + (inv.valid || 7) + ' ngày kể từ ngày báo giá).', M + pp, y + pp - 4, tw2, 26, { weight: 700, color: IC.brandDark, lh: 1.4 });
+    vy = para('Sau thời hạn trên, giá thiết bị có thể thay đổi theo thị trường.', M + pp, vy + 2, tw2, 23, { italic: true, color: IC.text2, lh: 1.4 });
+    vy += pp - 8;
+    bg.h = vy - y;
+    y = vy + 24;
+  }
   /* ---- 6. Quy định bảo hành ---- */
   const terms = str(inv.terms).trim();
   if (terms) {
@@ -1806,7 +1840,7 @@ function buildInvoiceLayout(inv, S, qrImgs) {
   if (str(S.accountName).trim()) kvs.push(['Chủ tài khoản', str(S.accountName).trim()]);
   banks.forEach((b, i) => { if (b.no) kvs.push([b.name || ('Ngân hàng ' + (i + 1)), b.no]); });
   const qrs = banks.map((b, i) => (b.img ? { img: b.img, cap: 'QR ' + (b.name || ('Ngân hàng ' + (i + 1))) } : null)).filter(Boolean);
-  if (kvs.length || qrs.length) {
+  if (!isQ && (kvs.length || qrs.length)) {
     kvs.push(['Nội dung CK', inv.id]);
     const pp = 24, iw = CW - 2 * pp;
     const bg = rect(M, y, CW, 0, { fill: IC.blueBg, stroke: IC.blueLine, lw: 2, r: 18 });
@@ -1837,10 +1871,22 @@ function buildInvoiceLayout(inv, S, qrImgs) {
   }
 
   /* ---- 8. Lời cảm ơn & chân phiếu ---- */
-  const thanks = str(S.thanks).trim();
+  const thanks = isQ ? 'Rất mong được hợp tác và phục vụ Quý khách!' : str(S.thanks).trim();
   y += 4;
+  if (isQ) {
+    /* v2.3: chữ ký — bên trái khách xác nhận, bên phải cửa hàng */
+    const colW = CW / 2;
+    text('KHÁCH HÀNG XÁC NHẬN', M + colW / 2, y + 26, cfont(25, 800), IC.text, 'center', colW - 20);
+    text('(Ký, ghi rõ họ tên)', M + colW / 2, y + 58, cfont(21, 400, true), IC.text2, 'center', colW - 20);
+    text('ĐẠI DIỆN CỬA HÀNG', M + colW * 1.5, y + 26, cfont(25, 800), IC.text, 'center', colW - 20);
+    text('Người báo giá', M + colW * 1.5, y + 58, cfont(21, 400, true), IC.text2, 'center', colW - 20);
+    const signer = str(S.accountName).trim();
+    if (signer) text(signer, M + colW * 1.5, y + 196, cfont(30, 800), IC.brandDark, 'center', colW - 20);
+    if (shopName) text(shopName, M + colW * 1.5, y + 232, cfont(22, 600), IC.text2, 'center', colW - 20);
+    y += 262;
+  }
   if (thanks) y = para(thanks, M, y, CW, 28, { italic: true, weight: 700, align: 'center', color: IC.brandDark });
-  if (phone) y = para('Hỗ trợ kỹ thuật & bảo hành: ' + phone, M, y + 2, CW, 23, { align: 'center', color: IC.text2 });
+  if (phone) y = para((isQ ? 'Mọi thắc mắc xin liên hệ: ' : 'Hỗ trợ kỹ thuật & bảo hành: ') + phone, M, y + 2, CW, 23, { align: 'center', color: IC.text2 });
   y += 28;
   rect(0, y, W, 14, { fill: IC.brand });
   y += 14;
@@ -1941,7 +1987,7 @@ function renderInvoiceCanvas(inv) {
 function invoiceFileName(inv) {
   const id = fold(inv.id).toUpperCase().replace(/[^A-Z0-9-]/g, '');
   const c = asciiSlug(inv.customer && inv.customer.name, 24);
-  return 'HoaDon_' + id + (c ? '_' + c : '') + '.png';
+  return (inv.isQuote ? 'BaoGia_' : 'HoaDon_') + id + (c ? '_' + c : '') + '.png';
 }
 /* Tạo ảnh PNG ĐỒNG BỘ (toDataURL) để gọi navigator.share() ngay trong cùng lần bấm */
 function makeInvoiceImageSync(inv) {
@@ -2013,7 +2059,7 @@ function openPreview(inv, r, opts) {
   if (opts.fromSave) {
     ok.hidden = false;
     ok.classList.toggle('bad', opts.saved === false);
-    ok.textContent = opts.saved === false ? '⚠️ Chưa lưu được vào Lịch sử (bộ nhớ lỗi)' : (opts.isUpdate ? '✓ Đã cập nhật đơn trong Lịch sử' : '✓ Đã lưu vào Lịch sử');
+    ok.textContent = opts.saved === false ? '⚠️ Chưa lưu được vào Lịch sử (bộ nhớ lỗi)' : opts.quote ? (opts.isUpdate ? '✓ Đã cập nhật báo giá · Lịch sử → 📋 Báo giá' : '✓ Đã lưu báo giá · Lịch sử → 📋 Báo giá') : (opts.isUpdate ? '✓ Đã cập nhật đơn trong Lịch sử' : '✓ Đã lưu vào Lịch sử');
   } else ok.hidden = true;
   $('#pvEdit').hidden = !opts.fromSave;
   $('#pvCopy').hidden = !(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
@@ -2027,9 +2073,10 @@ function closePreview(action) {
     if (action === 'edit') {
       toast('Sửa xong bấm “Lưu & Xuất” để cập nhật đơn', 2600);
     } else {
+      const wasQ = !!(exportState.inv && exportState.inv.isQuote);
       resetForm();
       window.scrollTo(0, 0);
-      toast('✓ Đã lưu. Sẵn sàng tạo đơn mới');
+      toast(wasQ ? '✓ Đã lưu báo giá. Sẵn sàng lập đơn mới' : '✓ Đã lưu. Sẵn sàng tạo đơn mới');
     }
   }
   exportState.fromSave = false;
@@ -2247,7 +2294,8 @@ function blankForm() {
     payMode: 'full', /* v1.7: 'full' = khách trả đủ, 'debt' = ghi nợ */
     pm: (store.get(LS_KEYS.meta, {}) || {}).lastPm === 'bank' ? 'bank' : 'cash', /* v1.8: tiền mặt / chuyển khoản */
     paid: 0,         /* số tiền khách trả trước khi ghi nợ */
-    outLabor: 0, outNote: '' /* v1.9: thuê thợ ngoài */
+    outLabor: 0, outNote: '', /* v1.9: thuê thợ ngoài */
+    kind: 'inv', valid: 7, fromQuote: '' /* v2.3: 'inv' hóa đơn | 'quote' báo giá; fromQuote = báo giá đang chốt thành hóa đơn */
   };
 }
 function normalizeFormItem(it) {
@@ -2269,7 +2317,7 @@ function formHasContent(f) {
   return !!(f.items.length || f.customer.name.trim() || f.customer.phone.trim() || f.customer.address.trim() || f.discount);
 }
 function saveDraft() {
-  store.set(LS_KEYS.draft, { form: state.form, editingId: state.editingId, dateTouched: state.dateTouched, savedAt: Date.now() });
+  store.set(LS_KEYS.draft, { form: state.form, editingId: state.editingId, editingQuote: state.editingQuote || null, dateTouched: state.dateTouched, savedAt: Date.now() });
 }
 const saveDraftSoon = debounce(saveDraft, 350);
 function restoreDraft() {
@@ -2289,19 +2337,24 @@ function restoreDraft() {
     if (d.form.pm === 'cash' || d.form.pm === 'bank' || d.form.pm === '') f.pm = d.form.pm;
     f.outLabor = Math.max(0, Math.round(num(d.form.outLabor)));
     f.outNote = str(d.form.outNote);
+    f.kind = d.form.kind === 'quote' && !isWorker() ? 'quote' : 'inv';
+    f.valid = clamp(Math.round(num(d.form.valid, 7)), 1, 365);
+    f.fromQuote = f.kind === 'inv' && d.form.fromQuote && state.books.quotes.some(q => q.id === d.form.fromQuote) ? str(d.form.fromQuote) : '';
     state.form = f;
-    state.editingId = d.editingId && state.invoices.some(i => i.id === d.editingId) ? d.editingId : null;
+    state.editingId = f.kind === 'inv' && d.editingId && state.invoices.some(i => i.id === d.editingId) ? d.editingId : null;
+    state.editingQuote = f.kind === 'quote' && d.editingQuote && state.books.quotes.some(q => q.id === d.editingQuote) ? d.editingQuote : null;
     state.dateTouched = !!d.dateTouched;
   } else {
     state.form = blankForm();
     state.editingId = null;
+    state.editingQuote = null;
     state.dateTouched = false;
   }
   refreshDateIfStale();
 }
 /* Phiếu mới chưa chỉnh ngày → tự đổi sang hôm nay khi qua ngày mới */
 function refreshDateIfStale() {
-  if (!state.editingId && !state.dateTouched && state.form.date !== todayStr()) {
+  if (!state.editingId && !state.editingQuote && !state.dateTouched && state.form.date !== todayStr()) {
     state.form.date = todayStr();
     return true;
   }
@@ -2310,6 +2363,7 @@ function refreshDateIfStale() {
 function resetForm() {
   state.form = blankForm();
   state.editingId = null;
+  state.editingQuote = null;
   state.dateTouched = false;
   renderForm();
   saveDraft();
@@ -2331,7 +2385,10 @@ function nextInvoiceId(dateStr) {
   });
   return base + pad(max + 1);
 }
-function currentFormId() { return state.editingId || nextInvoiceId(state.form.date); }
+function currentFormId() {
+  if (isQuoteMode()) { const q = state.editingQuote ? quoteById(state.editingQuote) : null; return q ? q.no : nextQuoteNo(state.form.date); }
+  return state.editingId || nextInvoiceId(state.form.date);
+}
 
 /* ---------- Hiển thị phiếu ---------- */
 function renderForm() {
@@ -2354,11 +2411,27 @@ function renderForm() {
   autoGrow($('#fTerms'));
 }
 function renderIdAndBanner() {
+  if (isWorker() && isQuoteMode()) state.form.kind = 'inv';
+  const qm = isQuoteMode(), f = state.form;
   $('#fId').textContent = currentFormId();
-  const editing = !!state.editingId;
+  const editing = qm ? !!state.editingQuote : !!state.editingId;
   $('#editBanner').hidden = !editing;
-  if (editing) $('#editId').textContent = state.editingId;
-  $('#createTitle').textContent = editing ? 'Sửa Hóa Đơn' : 'Tạo Hóa Đơn';
+  if (editing) { $('#editId').textContent = qm ? (quoteById(state.editingQuote) || {}).no || '' : state.editingId; $('#editWhat').textContent = qm ? 'báo giá' : 'đơn'; }
+  $('#createTitle').textContent = qm ? (editing ? 'Sửa Báo Giá' : 'Tạo Báo Giá') : (editing ? 'Sửa Hóa Đơn' : 'Tạo Hóa Đơn');
+  document.body.classList.toggle('quote-mode', qm);
+  $$('#docKind button').forEach(b => b.classList.toggle('on', b.dataset.k === (qm ? 'quote' : 'inv')));
+  $('#docKind').classList.toggle('locked', isEditingAny());
+  $('#fIdLbl').textContent = qm ? 'Mã báo giá (tự động)' : 'Mã hóa đơn (tự động)';
+  $('#fDateLbl').textContent = qm ? 'Ngày báo giá' : 'Ngày lập';
+  $('#validBox').hidden = !qm;
+  if (qm) {
+    $('#validChips').innerHTML = QUOTE_VALID.concat(QUOTE_VALID.indexOf(f.valid) < 0 ? [f.valid] : []).map(v => '<button type="button" class="chip' + (v === f.valid ? ' on' : '') + '" data-vd="' + v + '">' + v + ' ngày</button>').join('');
+    $('#validEnd').textContent = 'In lên báo giá: có hiệu lực đến hết ngày ' + ymdToDisplay(addDaysYMD(f.date, f.valid)) + '.';
+  }
+  const fq = !qm && f.fromQuote ? quoteById(f.fromQuote) : null;
+  $('#quoteBanner').hidden = !fq;
+  if (fq) $('#fqNo').textContent = fq.no;
+  $('#btnExportTxt').innerHTML = qm ? 'Lưu &amp; Xuất<br>Báo Giá' : 'Lưu &amp; Xuất Ảnh<br>Gửi Khách';
 }
 function warrantySegHTML(v) {
   const opts = WARRANTY_OPTIONS.slice();
@@ -2633,7 +2706,7 @@ function onExportClick() {
     return;
   }
   const goOn = () => exportZeroCheck(items);
-  if (f.payMode === 'debt' && !f.customer.name.trim() && onlyDigits(f.customer.phone).length < 9) {
+  if (!isQuoteMode() && f.payMode === 'debt' && !f.customer.name.trim() && onlyDigits(f.customer.phone).length < 9) {
     uiDialog({
       title: 'Đơn ghi nợ chưa có tên / SĐT khách',
       message: 'Nên nhập tên và số điện thoại của khách để sau này biết ai nợ và nhắn nhắc nợ qua Zalo.',
@@ -2665,6 +2738,8 @@ function exportZeroCheck(items) {
 }
 /* Chạy đồng bộ trong sự kiện bấm: lưu → vẽ ảnh → mở bảng chia sẻ iPhone + modal xem trước */
 function doSaveAndExport() {
+  if (isQuoteMode()) { doSaveQuote(); return; } /* v2.3 */
+  const fromQ = state.form.fromQuote;
   const inv = buildInvoiceFromForm();
   const idx = state.invoices.findIndex(x => x.id === inv.id);
   const isUpdate = idx >= 0;
@@ -2673,6 +2748,7 @@ function doSaveAndExport() {
   state.editingId = inv.id;
   state.dateTouched = true;
   state.form.items = inv.items.map(normalizeFormItem);
+  if (fromQ) markQuoteWon(inv); /* v2.3 */
   saveDraft();
   renderForm();
   renderHistory();
@@ -2684,16 +2760,24 @@ function doSaveAndExport() {
   if (low.length) setTimeout(() => toast('⚠️ Kho sắp hết: ' + low.map(x => x.s.name + ' còn ' + fmtQty(x.q)).join(', '), 4500), 900);
 }
 async function exitEditOrNew() {
-  if (state.editingId) {
-    const ok = await uiConfirm('Thoát chế độ sửa?', 'Các thay đổi chưa bấm “Lưu & Xuất” của đơn ' + state.editingId + ' sẽ bị bỏ qua. Đơn gốc trong Lịch sử vẫn giữ nguyên.', 'Thoát sửa', true);
+  const keepKind = state.form.fromQuote ? 'inv' : state.form.kind;
+  if (state.editingId || state.editingQuote || state.form.fromQuote) {
+    const what = state.editingId ? 'của đơn ' + state.editingId : state.editingQuote ? 'của báo giá ' + ((quoteById(state.editingQuote) || {}).no || '') : '(hóa đơn từ báo giá)';
+    const ok = await uiConfirm('Thoát chế độ sửa?', 'Các thay đổi chưa bấm “Lưu & Xuất” ' + what + ' sẽ bị bỏ qua. Bản gốc trong Lịch sử vẫn giữ nguyên.', 'Thoát', true);
     if (!ok) return;
+    resetForm();
+    state.form.kind = keepKind; renderForm(); saveDraft();
+    window.scrollTo(0, 0);
+    toast(keepKind === 'quote' ? 'Đã tạo báo giá mới' : 'Đã tạo đơn mới');
+    return;
   } else if (formHasContent()) {
     const ok = await uiConfirm('Tạo đơn mới?', 'Nội dung đang nhập (chưa lưu) sẽ bị xóa.', 'Tạo đơn mới', true);
     if (!ok) return;
   }
   resetForm();
+  state.form.kind = keepKind; renderForm(); saveDraft();
   window.scrollTo(0, 0);
-  toast('Đã tạo đơn mới');
+  toast(keepKind === 'quote' ? 'Đã tạo báo giá mới' : 'Đã tạo đơn mới');
 }
 
 /* ---------- Gắn sự kiện Tab 1 ---------- */
@@ -2861,6 +2945,22 @@ function setupCreate() {
   });
   $('#btnNew').addEventListener('click', exitEditOrNew);
   $('#btnCancelEdit').addEventListener('click', exitEditOrNew);
+  $('#btnCancelQuote').addEventListener('click', exitEditOrNew);
+  /* v2.3: chuyển Hóa đơn ⇄ Báo giá */
+  $('#docKind').addEventListener('click', e => {
+    const b = e.target.closest('[data-k]');
+    if (!b || b.dataset.k === state.form.kind) return;
+    if (isEditingAny()) { toast('Đang sửa — bấm “Thoát” trước rồi mới đổi', 2600); return; }
+    state.form.kind = b.dataset.k === 'quote' ? 'quote' : 'inv';
+    saveDraft(); renderForm();
+    toast(state.form.kind === 'quote' ? '📋 Đang lập BẢNG BÁO GIÁ' : '🧾 Đang lập HÓA ĐƠN');
+  });
+  $('#validChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-vd]');
+    if (!b) return;
+    state.form.valid = parseInt(b.dataset.vd, 10) || 7;
+    saveDraft(); renderIdAndBanner();
+  });
   $('#btnExport').addEventListener('click', onExportClick);
 }
 
@@ -3088,7 +3188,9 @@ function renderHistoryList() {
   const box = $('#hList');
   const pend = !isWorker() && inboxCfg() ? (wk.pending || []) : [];
   if (state.histFilter === 'inbox' && !pend.length) state.histFilter = 'all';
-  if (!all.length && !pend.length) { box.innerHTML = emptyHTML('Chưa có hóa đơn nào', 'Hóa đơn sẽ tự lưu vào đây khi bạn bấm “Lưu & Xuất Ảnh Gửi Khách”.'); return; }
+  const nq = isWorker() ? 0 : state.books.quotes.length;
+  if (state.histFilter === 'quote' && !q && !isWorker()) { renderHistFilter(q); renderQuoteList(box, todayStr()); return; }
+  if (!all.length && !pend.length && !nq) { box.innerHTML = emptyHTML('Chưa có hóa đơn nào', 'Hóa đơn sẽ tự lưu vào đây khi bạn bấm “Lưu & Xuất Ảnh Gửi Khách”.'); return; }
   const today = todayStr();
   renderHistFilter(q);
   if (q) { renderSearch(q, box, today); return; }
@@ -3129,12 +3231,13 @@ function renderHistoryList() {
 function renderHistFilter(q) {
   const el = $('#hFilter');
   const np = !isWorker() && inboxCfg() ? (wk.pending || []).length : 0;
-  if (q || (!state.invoices.length && !np)) { el.hidden = true; return; }
+  const nq = isWorker() ? 0 : state.books.quotes.length, nqo = isWorker() ? 0 : state.books.quotes.filter(x => x.st === 'open').length;
+  if (q || (!state.invoices.length && !np && !nq)) { el.hidden = true; return; }
   let nd = 0, sd = 0, nc = 0;
   const today = todayStr();
   state.invoices.forEach(i => { const d = debtOf(i); if (d > 0) { nd++; sd += d; } const c = careInfo(i, today); if (c && !c.done) nc++; });
   el.hidden = false;
-  el.innerHTML = [['all', 'Tất cả']].concat(np ? [['inbox', '📥 Chờ duyệt (' + np + ')']] : []).concat([['care', '🔔 Sắp hết BH' + (nc ? ' (' + nc + ')' : '')], ['debt', 'Khách nợ' + (nd ? ' (' + nd + ' đơn · ' + fmtMoney(sd) + ')' : '')], ['paid', 'Đã thanh toán']])
+  el.innerHTML = [['all', 'Tất cả']].concat(np ? [['inbox', '📥 Chờ duyệt (' + np + ')']] : []).concat([['care', '🔔 Sắp hết BH' + (nc ? ' (' + nc + ')' : '')], ['debt', 'Khách nợ' + (nd ? ' (' + nd + ' đơn · ' + fmtMoney(sd) + ')' : '')], ['paid', 'Đã thanh toán']]).concat(isWorker() ? [] : [['quote', '📋 Báo giá' + (nqo ? ' (' + nqo + ' chờ)' : nq ? ' (' + nq + ')' : '')]])
     .map(c => '<button type="button" class="chip' + (c[0] === 'debt' || c[0] === 'inbox' ? ' debt' : '') + (state.histFilter === c[0] ? ' on' : '') + '" data-hf="' + c[0] + '">' + esc(c[1]) + '</button>').join('');
 }
 /* v1.8: danh sách khách sắp hết / vừa hết bảo hành — cần gọi chào */
@@ -3420,9 +3523,11 @@ async function loadInvoiceForEdit(id) {
     paid: paidOf(inv),
     pm: inv.pm || '',
     outLabor: inv.outLabor || 0,
-    outNote: inv.outNote || ''
+    outNote: inv.outNote || '',
+    kind: 'inv', valid: 7, fromQuote: ''
   };
   state.editingId = inv.id;
+  state.editingQuote = null;
   state.dateTouched = true;
   saveDraft();
   closeSheet('#sheetDetail');
@@ -3496,6 +3601,8 @@ function setupHistory() {
     else if (b.dataset.dact === 'careundo') setCare(detailId, false);
   });
   $('#hList').addEventListener('click', e => {
+    const qr = e.target.closest('[data-qid]');
+    if (qr) { quoteMenu(qr.dataset.qid); return; }
     if (e.target.closest('#hMore')) { state.histLimit += 60; renderHistory(); return; }
     const mh = e.target.closest('.month-h[data-ym]');
     if (mh) { if (!isWorker()) openBooks(mh.dataset.ym, 'report'); return; }
@@ -4116,10 +4223,11 @@ function sanBooks(b) {
     stock: arr(b.stock).map(sanStock).filter(Boolean).sort(byId),
     moves: arr(b.moves).map(sanMove).filter(Boolean).sort(byId),
     inboxRej: arr(b.inboxRej).filter(x => x && /^r_/.test(str(x.id))).map(x => ({ id: str(x.id), u: str(x.u) })).sort(byId), /* v2.0: đơn thợ bị từ chối */
-    loans: arr(b.loans).map(sanLoan).filter(Boolean).sort(byId) /* v2.1: sổ nợ mình đi mượn */
+    loans: arr(b.loans).map(sanLoan).filter(Boolean).sort(byId), /* v2.1: sổ nợ mình đi mượn */
+    quotes: arr(b.quotes).map(sanQuote).filter(Boolean).sort(byId) /* v2.3: báo giá */
   };
 }
-function bookAll(b) { return [].concat(b.workers, b.wages, b.expenses, b.stock, b.moves, b.inboxRej, b.loans); }
+function bookAll(b) { return [].concat(b.workers, b.wages, b.expenses, b.stock, b.moves, b.inboxRej, b.loans, b.quotes); }
 /* Gộp sổ sách của 2 nơi (máy này + kho / file sao lưu): theo id, bản sửa sau (u) thắng, bỏ mục có bia mộ */
 function mergeBooks(a, b, tombs) {
   a = sanBooks(a); b = sanBooks(b);
@@ -4135,7 +4243,7 @@ function mergeBooks(a, b, tombs) {
     });
     return Array.from(m.values()).filter(e => { const t = tm.get(e.id); return !(t && t >= e.u); }).sort(byId);
   };
-  const out = { workers: one(a.workers, b.workers), wages: one(a.wages, b.wages), expenses: one(a.expenses, b.expenses), stock: one(a.stock, b.stock), moves: one(a.moves, b.moves), inboxRej: one(a.inboxRej, b.inboxRej), loans: one(a.loans, b.loans) };
+  const out = { workers: one(a.workers, b.workers), wages: one(a.wages, b.wages), expenses: one(a.expenses, b.expenses), stock: one(a.stock, b.stock), moves: one(a.moves, b.moves), inboxRej: one(a.inboxRej, b.inboxRej), loans: one(a.loans, b.loans), quotes: one(a.quotes, b.quotes) };
   /* 1 thợ chỉ có 1 dòng lương mỗi thứ 7 (2 máy cùng nhập khi chưa kịp đồng bộ → giữ bản sửa sau) */
   const best = new Map();
   out.wages.forEach(w => { const k = w.sat + '|' + w.wk; const c = best.get(k); if (!c || w.u > c.u || (w.u === c.u && w.id > c.id)) best.set(k, w); });
@@ -4148,6 +4256,7 @@ function saveBooks() {
   const sv = Object.assign({ v: 1 }, state.books);
   if (!sv.inboxRej.length) delete sv.inboxRej;
   if (!sv.loans.length) delete sv.loans; /* v2.1: chưa có sổ nợ → lưu giống hệt v2.0 */
+  if (!sv.quotes.length) delete sv.quotes; /* v2.3 */
   const ok = store.set(LS_KEYS.books, sv);
   if (!sync.applying) scheduleSync(2500);
   return ok;
@@ -5670,6 +5779,204 @@ function showDet(kind, a, b) {
     else if (t.dataset.wsat) { state.bMonth = ymOf(t.dataset.wsat); state.bTab = 'wage'; state.wSat = ''; renderBooks(); gotoWeek(t.dataset.wsat); window.scrollTo(0, 0); }
     else showDet(t.dataset.det2, a, b);
   });
+}
+
+/* =========================================================
+   5d. v2.3 — BẢNG BÁO GIÁ
+   - Lưu trong books.quotes (đồng bộ + sao lưu cùng sổ sách). Không tính doanh thu, không trừ kho.
+   - quote = {các trường như hóa đơn, id:'g_…', no:'BG-YYYYMMDD-NN', valid (số ngày hiệu lực), st:'open'|'won'|'lost', invId, wonAt, u}
+   - Khách chốt → nạp vào tab Tạo thành HÓA ĐƠN (ngày chốt, tiền cọc) → bấm Lưu & Xuất → báo giá thành “Đã chốt”.
+   ========================================================= */
+const QUOTE_VALID = [3, 7, 15, 30];
+function sanQuote(x) {
+  if (!x || typeof x !== 'object' || !/^g_/.test(str(x.id))) return null;
+  const b = sanitizeInvoice(x);
+  if (!b) return null;
+  const st = x.st === 'won' || x.st === 'lost' ? x.st : 'open';
+  return Object.assign(b, {
+    pays: null, careAt: '', by: '',
+    no: str(x.no) || 'BG', valid: clamp(Math.round(num(x.valid, 7)), 1, 365), st,
+    invId: st === 'won' ? str(x.invId) : '', wonAt: st === 'won' && parseYMD(str(x.wonAt)) ? str(x.wonAt) : '', u: str(x.u)
+  });
+}
+function quoteById(id) { return state.books.quotes.find(q => q.id === id); }
+function nextQuoteNo(dateStr) {
+  const base = 'BG-' + String(dateStr).replace(/-/g, '') + '-';
+  let max = 0;
+  state.books.quotes.forEach(q => { if (q.no.indexOf(base) === 0) { const n = parseInt(q.no.slice(base.length), 10); if (n > max) max = n; } });
+  return base + pad(max + 1);
+}
+function quoteEnd(q) { return addDaysYMD(q.date, q.valid); }
+function quoteDrawObj(q) { return Object.assign({}, q, { id: q.no, isQuote: true }); }
+function quoteStatus(q, t) {
+  t = t || todayStr();
+  if (q.st === 'won') return { k: 'won', t: '✓ Đã chốt' + (q.invId ? ' · ' + q.invId : '') };
+  if (q.st === 'lost') return { k: 'lost', t: '✕ Khách không lấy' };
+  const left = diffDays(t, quoteEnd(q));
+  if (left < 0) return { k: 'exp', t: 'Hết hạn ' + (-left) + ' ngày' };
+  return { k: 'open', t: '⏳ Chờ khách · còn ' + left + ' ngày' };
+}
+function isQuoteMode() { return state.form.kind === 'quote'; }
+function isEditingAny() { return !!(state.editingId || state.editingQuote || state.form.fromQuote); }
+
+/* ---------- Lưu & xuất ảnh báo giá ---------- */
+function doSaveQuote() {
+  const base = buildInvoiceFromForm();
+  const now = nowIso();
+  const old = state.editingQuote ? quoteById(state.editingQuote) : null;
+  const q = sanQuote(Object.assign(base, {
+    id: old ? old.id : bookId('g_'),
+    no: old ? old.no : nextQuoteNo(state.form.date),
+    createdAt: old ? old.createdAt : now, updatedAt: now,
+    valid: state.form.valid, st: old ? old.st : 'open', invId: old ? old.invId : '', wonAt: old ? old.wonAt : '', u: now
+  }));
+  const idx = state.books.quotes.findIndex(x => x.id === q.id);
+  if (idx >= 0) state.books.quotes[idx] = q; else state.books.quotes.push(q);
+  const saved = saveBooks();
+  state.editingQuote = q.id;
+  state.dateTouched = true;
+  state.form.items = q.items.map(normalizeFormItem);
+  saveDraft();
+  renderForm();
+  renderHistory();
+  exportInvoice(quoteDrawObj(q), { fromSave: true, saved, isUpdate: idx >= 0, quote: true });
+}
+
+/* ---------- Danh sách báo giá (Lịch sử → 📋 Báo giá) ---------- */
+function quoteRowHTML(q, t) {
+  const s = quoteStatus(q, t);
+  const cls = s.k === 'won' ? 'ok' : s.k === 'open' ? 'qopen' : s.k === 'exp' ? 'exp' : 'none';
+  return '<button type="button" class="hrow" data-qid="' + esc(q.id) + '"><div class="m"><div class="n">' + esc(q.customer.name || 'Khách lẻ') + '</div>' +
+    '<div class="s">' + esc(q.no) + ' · ' + ymdToDisplay(q.date) + (q.customer.phone ? ' · ' + esc(q.customer.phone) : '') + '</div>' +
+    '<div class="ctx">' + esc(itemsSummary(q)) + '</div>' +
+    '<div class="badges"><span class="badge ' + cls + '">' + esc(s.t) + '</span></div></div>' +
+    '<div class="r"><div class="t">' + fmtMoney(q.total) + '</div></div></button>';
+}
+function renderQuoteList(box, t) {
+  const qs = state.books.quotes.slice().sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  if (!qs.length) { box.innerHTML = emptyHTML('Chưa có báo giá nào', 'Ở tab Tạo, bấm nút “📋 Báo giá” phía trên, thêm thiết bị, điền giá rồi bấm “Lưu & Xuất Báo Giá” để gửi khách.'); return; }
+  const grp = [['open', '⏳ Chờ khách chốt'], ['won', '✓ Khách đã chốt'], ['lost', '✕ Khách không lấy']];
+  let h = '';
+  grp.forEach(g => {
+    const l = qs.filter(q => q.st === g[0]);
+    if (!l.length) return;
+    h += '<div class="month-h"><span>' + g[1] + '</span><span>' + l.length + ' · ' + fmtMoney(l.reduce((s, q) => s + q.total, 0)) + '</span></div><div class="hlist">' + l.map(q => quoteRowHTML(q, t)).join('') + '</div>';
+  });
+  box.innerHTML = h;
+}
+function quoteMenu(id) {
+  const q = quoteById(id);
+  if (!q) return;
+  const s = quoteStatus(q);
+  const btns = [];
+  if (q.st !== 'won') btns.push({ text: '✓ Khách chốt → lập hóa đơn', style: 'bold', onClick: () => { quoteWin(q); } });
+  else if (q.invId && state.invoices.some(i => i.id === q.invId)) btns.push({ text: 'Xem hóa đơn ' + q.invId, style: 'bold', onClick: () => { openDetail(q.invId); } });
+  btns.push({ text: '🖼 Xem / gửi lại ảnh báo giá', onClick: () => { exportInvoice(quoteDrawObj(q)); } });
+  btns.push({ text: '✏️ Sửa báo giá', onClick: () => { loadQuoteForEdit(q.id); } });
+  btns.push({ text: '📄 Chép thành báo giá mới', onClick: () => { loadQuoteForEdit(q.id, true); } });
+  if (q.st === 'open') btns.push({ text: 'Khách không lấy', onClick: () => { setQuoteSt(q, 'lost'); } });
+  if (q.st === 'lost') btns.push({ text: 'Đưa lại vào “Chờ khách”', onClick: () => { setQuoteSt(q, 'open'); } });
+  btns.push({ text: 'Xóa báo giá', style: 'destructive', onClick: () => { deleteQuote(q); } });
+  btns.push({ text: 'Đóng' });
+  uiDialog({
+    title: '📋 ' + q.no,
+    message: (q.customer.name || 'Khách lẻ') + (q.customer.phone ? ' · ' + q.customer.phone : '') + '\n' + itemsSummary(q) + '\nTổng: ' + fmtMoney(q.total) +
+      '\nNgày báo giá ' + ymdToDisplay(q.date) + ' · hiệu lực đến ' + ymdToDisplay(quoteEnd(q)) + '\n' + s.t,
+    stack: true, buttons: btns
+  });
+}
+function setQuoteSt(q, st) {
+  q.st = st; q.u = nowIso();
+  if (st !== 'won') { q.invId = ''; q.wonAt = ''; }
+  saveBooks(); renderHistory();
+  toast(st === 'lost' ? 'Đã chuyển sang “Khách không lấy”' : 'Đã đưa lại vào “Chờ khách”');
+}
+function deleteQuote(q) {
+  state.books.quotes = state.books.quotes.filter(x => x.id !== q.id);
+  tombIds([q.id]);
+  if (state.editingQuote === q.id) state.editingQuote = null;
+  saveBooks(); saveDraft(); renderHistory(); renderIdAndBanner();
+  snackbar('Đã xóa báo giá ' + q.no, 'Hoàn tác', () => {
+    state.books.quotes.push(Object.assign({}, q, { id: bookId('g_'), u: nowIso() }));
+    saveBooks(); renderHistory();
+  });
+}
+function formFromDoc(d, kind) {
+  return {
+    kind, date: d.date, customer: clone(d.customer), items: d.items.map(normalizeFormItem),
+    discount: d.discount, discountNote: d.discountNote, vatRate: d.vatRate || 0, terms: d.terms,
+    payMode: 'full', paid: 0, pm: (store.get(LS_KEYS.meta, {}) || {}).lastPm === 'bank' ? 'bank' : 'cash',
+    outLabor: d.outLabor || 0, outNote: d.outNote || '', valid: d.valid || 7, fromQuote: ''
+  };
+}
+async function loadQuoteForEdit(id, asCopy) {
+  const q = quoteById(id);
+  if (!q) return;
+  if (state.editingQuote !== id && formHasContent()) {
+    const ok = await uiConfirm(asCopy ? 'Chép báo giá?' : 'Mở báo giá để sửa?', 'Nội dung đang nhập ở tab “Tạo” (chưa lưu) sẽ được thay bằng báo giá ' + q.no + '.', asCopy ? 'Chép' : 'Mở để sửa');
+    if (!ok) return;
+  }
+  state.form = formFromDoc(q, 'quote');
+  if (asCopy) { state.form.date = todayStr(); state.editingQuote = null; state.dateTouched = false; }
+  else { state.editingQuote = q.id; state.dateTouched = true; }
+  state.editingId = null;
+  saveDraft();
+  closeSheet('#sheetDetail');
+  showTab('create');
+  renderForm();
+  window.scrollTo(0, 0);
+  toast(asCopy ? 'Đã chép thành báo giá mới — sửa rồi bấm Lưu & Xuất' : 'Đang sửa báo giá ' + q.no);
+}
+/* Khách chốt: hỏi ngày chốt + tiền cọc → nạp thành hóa đơn ở tab Tạo */
+async function quoteWin(q) {
+  if (formHasContent() && state.form.fromQuote !== q.id) {
+    const ok = await uiConfirm('Lập hóa đơn từ báo giá?', 'Nội dung đang nhập ở tab “Tạo” (chưa lưu) sẽ được thay bằng báo giá ' + q.no + '.', 'Tiếp tục');
+    if (!ok) return;
+  }
+  const lastPm = (store.get(LS_KEYS.meta, {}) || {}).lastPm === 'bank' ? 'bank' : 'cash';
+  const c = document.createElement('div');
+  c.innerHTML = '<label class="field"><span>Ngày chốt (ngày hóa đơn, bảo hành tính từ ngày này)</span><input id="wD" type="date" value="' + todayStr() + '"></label>' +
+    '<label class="field"><span>Khách đặt cọc (đ) – để trống nếu chưa cọc</span><input id="wA" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"></label>' +
+    '<div class="chips catchips" id="wQ">' + [0.3, 0.5, 1].map(p => '<button type="button" class="chip" data-p="' + p + '">' + (p === 1 ? 'Trả đủ' : 'Cọc ' + Math.round(p * 100) + '%') + '</button>').join('') + '</div>' +
+    '<label class="field"><span>Trả bằng</span><select id="wM"><option value="cash"' + (lastPm === 'cash' ? ' selected' : '') + '>💵 Tiền mặt</option><option value="bank"' + (lastPm === 'bank' ? ' selected' : '') + '>🏦 Chuyển khoản</option></select></label>' +
+    '<div class="dnote" style="text-align:left">Tổng báo giá: <b>' + fmtMoney(q.total) + '</b>. Phần còn lại sẽ ghi “Khách còn nợ” — làm xong thu nốt bằng nút <b>💵 Thu nợ</b> trong hóa đơn.</div>';
+  c.querySelector('#wA').addEventListener('input', e => moneyInput(e.target));
+  c.querySelector('#wQ').addEventListener('click', e => {
+    const b = e.target.closest('.chip');
+    if (b) c.querySelector('#wA').value = fmtNum(Math.round(q.total * parseFloat(b.dataset.p) / 1000) * 1000 || q.total);
+  });
+  uiDialog({
+    title: '✓ Khách chốt ' + q.no, content: c, stack: true,
+    buttons: [{
+      text: 'Tiếp tục lập hóa đơn', style: 'bold', onClick: dlg => {
+        const d = parseYMD(dlg.querySelector('#wD').value) ? dlg.querySelector('#wD').value : todayStr();
+        const dep = Math.min(q.total, parseInt(onlyDigits(dlg.querySelector('#wA').value) || '0', 10));
+        const f = formFromDoc(q, 'inv');
+        f.date = d; f.terms = q.terms || state.settings.terms;
+        f.payMode = dep >= q.total ? 'full' : 'debt';
+        f.paid = dep >= q.total ? 0 : dep;
+        f.pm = dlg.querySelector('#wM').value === 'bank' ? 'bank' : 'cash';
+        f.fromQuote = q.id;
+        state.form = f;
+        state.editingId = null; state.editingQuote = null; state.dateTouched = true;
+        saveDraft();
+        closeSheet('#sheetDetail');
+        showTab('create');
+        renderForm();
+        window.scrollTo(0, 0);
+        toast('Kiểm tra lại rồi bấm “Lưu & Xuất” để lập hóa đơn', 3200);
+      }
+    }, { text: 'Hủy' }]
+  });
+}
+/* sau khi lưu hóa đơn lập từ báo giá → đánh dấu báo giá đã chốt */
+function markQuoteWon(inv) {
+  const q = state.form.fromQuote ? quoteById(state.form.fromQuote) : null;
+  state.form.fromQuote = '';
+  if (!q) return;
+  q.st = 'won'; q.invId = inv.id; q.wonAt = inv.date; q.u = nowIso();
+  saveBooks();
+  setTimeout(() => toast('✓ Báo giá ' + q.no + ' đã chốt → hóa đơn ' + inv.id, 3200), 1200);
 }
 
 function setupMoney() {
