@@ -156,6 +156,7 @@ input[type="date"]::-webkit-date-and-time-value{text-align:left;margin:0}
 .seg button.on{background:var(--segon);color:var(--brand);font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .seg button.on[data-w="0"]{color:var(--text)}
 .seg-tall button{min-height:42px;font-size:15px}
+#xGrp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))} /* v2.5: 4 nhóm chi → 2×2 */
 /* Nút chọn bảo hành (6 mức): iPhone xếp 2 hàng × 3 nút cho chữ không bị chật; màn rộng 1 hàng 6 nút */
 .seg.seg-w{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (min-width:600px){.seg.seg-w{grid-template-columns:repeat(6,minmax(0,1fr))}}
@@ -788,8 +789,8 @@ button.tile:active{opacity:.75}
     <div class="sec">Ghi khoản chi</div>
     <div class="card">
       <label class="field"><span>Số tiền (đ)</span><input id="xAmt" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"></label>
-      <div class="chips catchips" id="xQuick"><button type="button" class="chip" data-a="20000">20.000</button><button type="button" class="chip" data-a="40000">40.000</button><button type="button" class="chip" data-a="50000">50.000</button><button type="button" class="chip" data-a="80000">80.000</button><button type="button" class="chip" data-a="100000">100.000</button><button type="button" class="chip" data-a="200000">200.000</button></div>
-      <div class="seg seg-tall" id="xGrp" style="margin-bottom:12px"><button type="button" data-g="shop" class="on">🏪 Chi tiệm</button><button type="button" data-g="home">🏠 Chi nhà</button><button type="button" data-g="vo">💝 Đưa vợ</button></div>
+      <div class="chips catchips" id="xQuick"></div>
+      <div class="seg seg-tall" id="xGrp" style="margin-bottom:12px"><button type="button" data-g="shop" class="on">🏪 Chi tiệm</button><button type="button" data-g="home">🏠 Chi nhà</button><button type="button" data-g="inv">📈 Đầu tư</button><button type="button" data-g="vo">🔒 Riêng</button></div>
       <span class="lbl">Chi cho việc gì</span>
       <div class="chips catchips" id="xCats"></div>
       <div class="grid2">
@@ -798,7 +799,7 @@ button.tile:active{opacity:.75}
       </div>
       <button type="button" class="btn primary block" id="xAdd">＋ Ghi khoản chi</button>
     </div>
-    <p class="set-note"><b>Chi tiệm</b>: ăn uống đi làm, xăng, xe lấy hàng… <b>Chi nhà</b>: tiền <b>anh tự chi</b> cho gia đình (chợ, biếu cha mẹ…). <b>Đưa vợ</b>: tiền anh đưa về nhà — chỉ dùng để tính Tiết kiệm. Không ghi tiền <b>nhập hàng để bán lại</b> vào đây (đã tính qua giá vốn từng món / mục Kho).</p>
+    <p class="set-note"><b>Chi tiệm</b>: ăn uống đi làm, xã giao, xăng, tiền lấy hàng… (trừ vào lời tiệm). <b>Chi nhà</b>: tiền <b>anh tự chi</b> mua đồ cho vợ, cho nhà. <b>Đầu tư</b> và <b>🔒 Riêng</b> (đưa vợ, biếu ba mẹ, cho em út): không tính là chi, chỉ trừ khi tính Tiết kiệm; khoản Riêng phải gõ mã PIN mới xem được. Không ghi tiền <b>nhập hàng để bán lại</b> vào đây (đã tính qua giá vốn từng món / mục Kho).</p>
     <div id="xSum"></div>
     <div id="xList"></div>
   </div>
@@ -1079,7 +1080,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.5';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -1139,25 +1140,35 @@ const DEFAULT_SETTINGS = {
 const SETTINGS_NON_TEXT = ['quick', 'quickRev', 'vatRate', 'vatDefault', 'setupRev'];
 /* v1.7: loại chi phí (key lưu trong dữ liệu — KHÔNG đổi key, chỉ được đổi chữ hiển thị) */
 /* v1.8: g = 'shop' (chi của tiệm, trừ vào lời) | 'home' (chi tiêu gia đình, không trừ vào lời tiệm) */
+/* v2.5: g = 'inv' — tiền đầu tư: KHÔNG tính vào chi / lời, chỉ trừ khi tính Tiết kiệm.
+   g = 'vo' — khoản riêng có khóa PIN (đưa vợ, biếu ba mẹ, cho em út): không tính vào chi, ẩn ở báo cáo chung / Excel / chép báo cáo, chỉ trừ ở Tiết kiệm.
+   hide = mục đã bỏ: không hiện khi ghi khoản mới, nhưng khoản cũ (nếu có) vẫn giữ đúng tên.
+   q = các nút số tiền nhanh riêng của mục (không có thì dùng EXP_Q). */
+const EXP_Q = [20000, 40000, 50000, 80000, 100000, 200000];
 const EXP_CATS = [
   { k: 'an', g: 'shop', t: '🍜 Ăn uống đi làm' },
+  { k: 'xg', g: 'shop', t: '🤝 Tiền xã giao', q: [100000, 200000, 300000, 500000] }, /* v2.5 */
   { k: 'xang', g: 'shop', t: '⛽ Xăng xe' },
   { k: 'dt', g: 'shop', t: '📱 Điện thoại, mạng' },
   { k: 'nha', g: 'shop', t: '🏪 Mặt bằng, điện nước tiệm' },
   { k: 'vattu', g: 'shop', t: '🔧 Vật tư, dụng cụ' },
-  { k: 'ship', g: 'shop', t: '🚚 Xe lấy hàng, vận chuyển' },
+  { k: 'ship', g: 'shop', t: '🚚 Tiền lấy hàng' },
   { k: 'khac', g: 'shop', t: '📦 Khác (tiệm)' },
-  { k: 'h_an', g: 'home', t: '🍚 Chợ, ăn uống nhà' },
-  { k: 'h_dien', g: 'home', t: '💡 Điện nước nhà' },
-  { k: 'h_hoc', g: 'home', t: '🎒 Học hành con' },
-  { k: 'h_yte', g: 'home', t: '💊 Thuốc men' },
-  { k: 'h_cm', g: 'home', t: '👴 Biếu cha mẹ' }, /* v2.1 */
-  { k: 'gd', g: 'home', t: '👪 Hiếu hỉ, đám tiệc' },
-  { k: 'h_mua', g: 'home', t: '🛍 Mua sắm' },
+  { k: 'h_an', g: 'home', t: '🎁 Mua đồ cho vợ' },   /* v2.5: trước là “Chợ, ăn uống nhà” (khoản cũ đã chuyển theo phiếu) */
+  { k: 'h_dien', g: 'home', t: '🛒 Mua đồ cho nhà' }, /* v2.5: trước là “Điện nước nhà” */
   { k: 'h_khac', g: 'home', t: '🏠 Khác (nhà)' },
-  /* v2.1: g = 'vo' — tiền đưa về cho vợ: KHÔNG phải chi phí, chỉ trừ khi tính Tiết kiệm */
-  { k: 'vo', g: 'vo', t: '💝 Đưa về cho vợ' }
+  { k: 'h_hoc', g: 'home', t: '🎒 Học hành con', hide: true },
+  { k: 'h_yte', g: 'home', t: '💊 Thuốc men', hide: true },
+  { k: 'gd', g: 'home', t: '👪 Hiếu hỉ, đám tiệc', hide: true },
+  { k: 'h_mua', g: 'home', t: '🛍 Mua sắm', hide: true },
+  { k: 'dautu', g: 'inv', t: '📈 Tiền đầu tư', q: [100000, 500000, 1000000] }, /* v2.5 */
+  { k: 'vo', g: 'vo', t: '💝 Đưa về cho vợ', q: [200000, 300000, 500000, 1000000, 2000000, 5000000] },
+  { k: 'h_cm', g: 'vo', t: '👴 Tiền biếu ba mẹ', q: [200000, 500000, 1000000, 2000000] }, /* v2.5: chuyển vào nhóm khóa PIN */
+  { k: 'emut', g: 'vo', t: '🧒 Tiền cho em út', q: [100000, 200000, 300000] } /* v2.5 */
 ];
+const EXP_GRPS = [['shop', 'Chi của tiệm'], ['home', 'Chi gia đình'], ['inv', 'Đầu tư (không tính vào chi)'], ['vo', 'Khoản riêng 🔒 (không tính vào chi)']];
+function catLocked(k) { return catGrp(k) === 'vo'; }
+function catOff(k) { const g = catGrp(k); return g === 'vo' || g === 'inv'; } /* không phải chi phí: chỉ trừ ở Tiết kiệm */
 const CARE_DAYS = 30; /* v1.8: nhắc khách khi bảo hành còn ≤ 30 ngày hoặc đã hết trong vòng 30 ngày */
 const PAY_M = { cash: '💵 Tiền mặt', bank: '🏦 Chuyển khoản' };
 
@@ -4380,7 +4391,7 @@ function monthReport(ym) {
   });
   state.books.expenses.forEach(e => {
     if (ymOf(e.d) !== ym) return;
-    if (catGrp(e.cat) === 'vo') return; /* v2.1: đưa vợ không phải chi phí (xem tab Tiết kiệm) */
+    if (catOff(e.cat)) return; /* v2.1/v2.5: đưa vợ, khoản riêng, đầu tư không phải chi phí (xem tab Tiết kiệm) */
     r.exp += e.a; r.expN++;
     if (catGrp(e.cat) === 'home') r.expHome += e.a; else r.expShop += e.a;
     r.byCat.set(e.cat, (r.byCat.get(e.cat) || 0) + e.a);
@@ -4745,8 +4756,10 @@ function gotoWeek(sat) {
 /* ---------- Chi phí ---------- */
 function renderExpCats() {
   $$('#xGrp button').forEach(b => b.classList.toggle('on', b.dataset.g === state.xGrp));
-  if (catGrp(state.xCat) !== state.xGrp) state.xCat = EXP_CATS.find(c => c.g === state.xGrp).k;
-  $('#xCats').innerHTML = EXP_CATS.filter(c => c.g === state.xGrp).map(c => '<button type="button" class="chip' + (state.xCat === c.k ? ' on' : '') + '" data-cat="' + c.k + '">' + esc(c.t) + '</button>').join('');
+  if (catGrp(state.xCat) !== state.xGrp || (EXP_CATS.find(c => c.k === state.xCat) || {}).hide) state.xCat = EXP_CATS.find(c => c.g === state.xGrp && !c.hide).k;
+  const qs = (EXP_CATS.find(c => c.k === state.xCat) || {}).q || EXP_Q;
+  $('#xQuick').innerHTML = qs.map(a => '<button type="button" class="chip" data-a="' + a + '">' + fmtNum(a) + '</button>').join('');
+  $('#xCats').innerHTML = EXP_CATS.filter(c => c.g === state.xGrp && !c.hide).map(c => '<button type="button" class="chip' + (state.xCat === c.k ? ' on' : '') + '" data-cat="' + c.k + '">' + esc(c.t) + '</button>').join('');
 }
 function renderExpPanel() {
   renderExpCats();
@@ -4756,9 +4769,10 @@ function renderExpPanel() {
   }
   const ym = state.bMonth;
   const list = state.books.expenses.filter(e => ymOf(e.d) === ym).sort((a, b) => b.d.localeCompare(a.d) || b.u.localeCompare(a.u));
+  const hid = e => catLocked(e.cat) && !state.qdOpen; /* v2.5: khoản riêng chưa mở khóa → che số */
   const sum = list.reduce((a, e) => a + e.a, 0);
   const cats = new Map();
-  list.forEach(e => cats.set(e.cat, (cats.get(e.cat) || 0) + e.a));
+  list.forEach(e => { if (!hid(e)) cats.set(e.cat, (cats.get(e.cat) || 0) + e.a); });
   const grpHTML = (g, title) => {
     const cs = Array.from(cats.entries()).filter(c => catGrp(c[0]) === g).sort((a, b) => b[1] - a[1]);
     if (!cs.length) return '';
@@ -4766,7 +4780,8 @@ function renderExpPanel() {
     return '<div class="sec"><span>' + title + '</span><span class="count">' + fmtMoney(gs) + '</span></div><div class="card">' +
       cs.map(c => '<div class="kv"><span>' + esc(catLabel(c[0])) + '</span><b>' + fmtMoney(c[1]) + ' <small style="color:var(--text2);font-weight:600">' + pct(c[1], gs) + '%</small></b></div>').join('') + '</div>';
   };
-  $('#xSum').innerHTML = list.length ? grpHTML('shop', '🏪 Chi của tiệm – ' + ymLabel(ym).toLowerCase()) + grpHTML('home', '🏠 Chi gia đình – ' + ymLabel(ym).toLowerCase()) + grpHTML('vo', '💝 Đưa vợ – ' + ymLabel(ym).toLowerCase()) : '';
+  $('#xSum').innerHTML = list.length ? grpHTML('shop', '🏪 Chi của tiệm – ' + ymLabel(ym).toLowerCase()) + grpHTML('home', '🏠 Chi gia đình – ' + ymLabel(ym).toLowerCase()) + grpHTML('inv', '📈 Đầu tư – ' + ymLabel(ym).toLowerCase() + ' (không tính vào chi)') + grpHTML('vo', '🔒 Khoản riêng – ' + ymLabel(ym).toLowerCase()) +
+    (list.some(hid) ? '<button type="button" class="btn sm tinted block" data-xunlock="1" style="margin-top:8px">🔒 Có khoản riêng đang khóa — gõ mã PIN để xem</button>' : '') : '';
   void sum;
   if (!list.length) { $('#xList').innerHTML = emptyHTML('Chưa ghi khoản chi nào', 'Trong ' + ymLabel(ym).toLowerCase() + ' chưa có chi phí. Nhập số tiền ở trên rồi bấm “Ghi khoản chi”.'); return; }
   let h = '', cur = '';
@@ -4774,10 +4789,11 @@ function renderExpPanel() {
     if (e.d !== cur) {
       if (cur) h += '</div>';
       cur = e.d;
-      const dsum = list.filter(x => x.d === cur).reduce((a, x) => a + x.a, 0);
+      const dsum = list.filter(x => x.d === cur && !hid(x)).reduce((a, x) => a + x.a, 0);
       h += '<div class="month-h"><span>' + DOW_VN[dowOf(cur)] + ', ' + ymdToDisplay(cur) + '</span><span>' + fmtMoney(dsum) + '</span></div><div class="hlist">';
     }
-    h += '<button type="button" class="hrow" data-x="' + esc(e.id) + '"><div class="m"><div class="n">' + esc(catLabel(e.cat)) + (catGrp(e.cat) === 'home' ? ' <small style="color:var(--text2);font-weight:600">· nhà</small>' : catGrp(e.cat) === 'vo' ? ' <small style="color:var(--text2);font-weight:600">· không tính vào chi</small>' : '') + '</div>' + (e.note ? '<div class="s">' + esc(e.note) + '</div>' : '') + '</div><div class="r"><div class="t">' + fmtMoney(e.a) + '</div></div></button>';
+    if (hid(e)) { h += '<button type="button" class="hrow" data-x="' + esc(e.id) + '"><div class="m"><div class="n">🔒 Khoản riêng</div><div class="s">Gõ mã PIN để xem</div></div><div class="r"><div class="t">•••••</div></div></button>'; return; }
+    h += '<button type="button" class="hrow" data-x="' + esc(e.id) + '"><div class="m"><div class="n">' + esc(catLabel(e.cat)) + (catGrp(e.cat) === 'home' ? ' <small style="color:var(--text2);font-weight:600">· nhà</small>' : catOff(e.cat) ? ' <small style="color:var(--text2);font-weight:600">· không tính vào chi</small>' : '') + '</div>' + (e.note ? '<div class="s">' + esc(e.note) + '</div>' : '') + '</div><div class="r"><div class="t">' + fmtMoney(e.a) + '</div></div></button>';
   });
   $('#xList').innerHTML = h + '</div>';
 }
@@ -4796,13 +4812,14 @@ function addExpense() {
   renderBooks();
   toast('✓ Đã ghi ' + fmtMoney(a) + ' · ' + catLabel(e.cat));
 }
-function expenseDialog(id) {
+async function expenseDialog(id) {
   const e = state.books.expenses.find(x => x.id === id);
   if (!e) return;
+  if (catLocked(e.cat) && !state.qdOpen) { if (!(await qdUnlock())) return; renderBooks(); } /* v2.5: khoản riêng cần mã PIN */
   const content = document.createElement('div');
   content.innerHTML =
     '<label class="field"><span>Số tiền (đ)</span><input id="eAmt" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + fmtNum(e.a) + '"></label>' +
-    '<label class="field"><span>Loại chi</span><select id="eCat">' + [['shop', 'Chi của tiệm'], ['home', 'Chi gia đình'], ['vo', 'Đưa vợ']].map(g => '<optgroup label="' + g[1] + '">' + EXP_CATS.filter(c => c.g === g[0]).map(c => '<option value="' + c.k + '"' + (c.k === e.cat ? ' selected' : '') + '>' + esc(c.t) + '</option>').join('') + '</optgroup>').join('') + '</select></label>' +
+    '<label class="field"><span>Loại chi</span><select id="eCat">' + EXP_GRPS.map(g => '<optgroup label="' + g[1] + '">' + EXP_CATS.filter(c => c.g === g[0] && (!c.hide || c.k === e.cat)).map(c => '<option value="' + c.k + '"' + (c.k === e.cat ? ' selected' : '') + '>' + esc(c.t) + '</option>').join('') + '</optgroup>').join('') + '</select></label>' +
     '<label class="field"><span>Ghi chú</span><input id="eNote" type="text" autocomplete="off" value="' + esc(e.note) + '"></label>' +
     '<label class="field"><span>Ngày chi</span><input id="eDate" type="date" value="' + e.d + '"></label>';
   content.querySelector('#eAmt').addEventListener('input', ev => moneyInput(ev.target));
@@ -4950,7 +4967,7 @@ function moveDialog(sk) {
    - nút Cáp 6 cũ → "Cáp 6 Trong Nhà"; thêm nút "Cáp 6 Ngoài Trời" (giá tự nhập)
    - liên kết mặt hàng kho (tìm theo tên) với nút chọn nhanh để bán ra tự trừ kho.
    Chỉ THÊM liên kết, không xóa gì; chạy lại cũng không trùng (theo id). */
-const SETUP_REV = 3;
+const SETUP_REV = 4;
 /* Mỗi đợt (rev) chạy đúng 1 lần theo settings.setupRev; máy chưa chạy đợt trước sẽ chạy lần lượt. Chỉ THÊM, không xóa, không trùng (theo id). */
 function runSetupMigrations() {
   const S = state.settings;
@@ -5019,6 +5036,22 @@ function runSetupMigrations() {
     booksChanged = true;
     notes.push('Kho “' + sk.name + '” tự trừ khi bán: ' + add.map(quickName).join(', '));
   });
+  /* Đợt 4 (v2.5): chuyển khoản chi cũ sang mục mới theo phiếu khảo sát anh Hoà 09/12/2026.
+     Chỉ chuyển khi khoản đó còn đúng loại cũ (máy kia đã chuyển + đồng bộ rồi thì bỏ qua). */
+  if (rev < 4) {
+    const MV = [
+      ['e_mx8z6a32ob1z1m', 'h_an', 'h_dien'], ['e_mxbrlr91b3tw4p', 'h_an', 'xg'], ['e_mxbrpgui9offyu', 'h_an', 'h_dien'],
+      ['e_mxfkrno68jgfch', 'h_khac', 'h_an'], ['e_mxaaboe4tx1j9e', 'h_mua', 'h_dien'], ['e_mxa5068tvijqdx', 'gd', 'emut'],
+      ['e_mxa40245ibs92i', 'an', 'xg'], ['e_mxelvjl1fjnqov', 'an', 'xg'], ['e_mxg0rbcixm55r5', 'h_khac', 'dautu']
+    ];
+    let k = 0;
+    MV.forEach(m => {
+      const e = state.books.expenses.find(x => x.id === m[0]);
+      if (!e || e.cat !== m[1]) return;
+      e.cat = m[2]; e.u = now; k++;
+    });
+    if (k) { booksChanged = true; notes.push('Chuyển ' + k + ' khoản chi cũ sang mục mới (xã giao, đầu tư, mua đồ cho vợ/nhà, cho em út)'); }
+  }
   S.setupRev = SETUP_REV;
   store.set(LS_KEYS.settings, S);
   if (notes.length) store.setRaw(SYNC_KEYS.setAt, now); /* Cài Đặt máy này mới hơn → đồng bộ sang máy kia */
@@ -5124,6 +5157,9 @@ function setupBooks() {
     });
   });
   $('#xNote').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addExpense(); } });
+  $('#xSum').addEventListener('click', e => {
+    if (e.target.closest('[data-xunlock]')) qdUnlock().then(ok => { if (ok) renderBooks(); });
+  });
   $('#xList').addEventListener('click', e => {
     const r = e.target.closest('[data-x]');
     if (r) expenseDialog(r.dataset.x);
@@ -5138,7 +5174,7 @@ function setupBooks() {
    ========================================================= */
 function rangeReport(a, b) {
   const inR = d => d >= a && d <= b;
-  const r = { a, b, n: 0, sales: 0, cost: 0, outLab: 0, vat: 0, debt: 0, debtN: 0, miss: 0, cash: 0, byM: { cash: 0, bank: 0, '': 0 }, paidIn: 0, inM: { cash: 0, bank: 0, '': 0 }, oldPays: [], oldSum: 0, wages: 0, bonus: 0, wageN: 0, expShop: 0, expHome: 0, expN: 0, expVo: 0, voN: 0, byCat: new Map() };
+  const r = { a, b, n: 0, sales: 0, cost: 0, outLab: 0, vat: 0, debt: 0, debtN: 0, miss: 0, cash: 0, byM: { cash: 0, bank: 0, '': 0 }, paidIn: 0, inM: { cash: 0, bank: 0, '': 0 }, oldPays: [], oldSum: 0, wages: 0, bonus: 0, wageN: 0, expShop: 0, expHome: 0, expN: 0, expVo: 0, voN: 0, expInv: 0, invN: 0, byVo: new Map(), byCat: new Map() };
   state.invoices.forEach(inv => {
     const mine = inR(inv.date);
     payList(inv).forEach(q => {
@@ -5159,7 +5195,8 @@ function rangeReport(a, b) {
   state.books.expenses.forEach(e => {
     if (!inR(e.d)) return;
     const g = catGrp(e.cat);
-    if (g === 'vo') { r.expVo += e.a; r.voN++; return; }
+    if (g === 'vo') { r.expVo += e.a; r.voN++; r.byVo.set(e.cat, (r.byVo.get(e.cat) || 0) + e.a); return; }
+    if (g === 'inv') { r.expInv += e.a; r.invN++; return; } /* v2.5: đầu tư — không tính vào chi */
     r.expN++;
     if (g === 'home') r.expHome += e.a; else r.expShop += e.a;
     r.byCat.set(e.cat, (r.byCat.get(e.cat) || 0) + e.a);
@@ -5168,8 +5205,8 @@ function rangeReport(a, b) {
   r.shop = r.gross - r.outLab - r.wages - r.expShop;     /* lời của tiệm = “Tiệm lời thực” ở tab Lời lỗ */
   r.chi = r.outLab + r.wages + r.expShop + r.expHome;    /* CHI: lương thợ, thợ ngoài, chi tiệm, chi gia đình */
   r.left = r.gross - r.chi;                              /* LỜI = doanh thu − vốn hàng − chi */
-  r.qd = r.left - r.expVo;                               /* TIẾT KIỆM = lời − tiền đưa về cho vợ */
-  r.empty = !r.n && !r.wageN && !r.expN && !r.voN;
+  r.qd = r.left - r.expVo - r.expInv;                    /* TIẾT KIỆM = lời − khoản riêng (vợ, ba mẹ, em út) − đầu tư */
+  r.empty = !r.n && !r.wageN && !r.expN && !r.voN && !r.invN;
   return r;
 }
 function sMoney(n) { return (n < 0 ? '−' : '') + fmtMoney(Math.abs(n)); }
@@ -5453,14 +5490,15 @@ function renderQdPanel() {
     '<div class="tile qd all"><small>Từ trước tới giờ</small><b class="' + (all.qd < 0 ? 'red' : '') + '">' + sMoney(all.qd) + '</b></div></div>';
   h += rpHeadHTML();
   const rg = rpRange(p.k, p.d), r = rangeReport(rg.a, rg.b), L = rpLabel(p.k, p.d);
-  h += '<div class="netcard qdcard' + (r.qd < 0 ? ' neg' : '') + '"><small>TIẾT KIỆM ' + esc(L.n) + '</small><b>' + sMoney(r.qd) + '</b><span>= lời − tiền đưa vợ</span></div>';
+  h += '<div class="netcard qdcard' + (r.qd < 0 ? ' neg' : '') + '"><small>TIẾT KIỆM ' + esc(L.n) + '</small><b>' + sMoney(r.qd) + '</b><span>= lời − khoản riêng − đầu tư</span></div>';
   h += '<div class="card" style="margin-top:10px">' +
     '<div class="kv"><span>Lời của tiệm</span><b>' + sMoney(r.shop) + '</b></div>' +
     '<div class="kv sub"><span>đã trừ vốn hàng, lương thợ, chi tiệm</span><b></b></div>' +
     '<div class="kv"><span>− Chi gia đình (anh tự chi)</span><b>' + fmtMoney(r.expHome) + '</b></div>' +
-    '<div class="kv"><span>− Đưa về cho vợ (' + r.voN + ' lần)</span><b>' + fmtMoney(r.expVo) + '</b></div>' +
+    EXP_CATS.filter(c => c.g === 'vo' && r.byVo.get(c.k)).map(c => '<div class="kv"><span>− ' + esc(c.t.replace(/^\S+\s/, '')) + '</span><b>' + fmtMoney(r.byVo.get(c.k)) + '</b></div>').join('') +
+    (r.expInv ? '<div class="kv"><span>− Tiền đầu tư (' + r.invN + ' lần)</span><b>' + fmtMoney(r.expInv) + '</b></div>' : '') +
     '<div class="kv res total"><span>= TIẾT KIỆM</span><b class="' + (r.qd < 0 ? 'red' : 'green') + '">' + sMoney(r.qd) + '</b></div></div>';
-  if (r.qd < 0) h += '<div class="banner warn"><span>Kỳ này <b>chi + đưa vợ nhiều hơn tiền lời</b> ' + fmtMoney(-r.qd) + ' → đang lấy vào tiền tiết kiệm cũ (hoặc còn khoản chưa nhập giá vốn / chưa ghi).</span></div>';
+  if (r.qd < 0) h += '<div class="banner warn"><span>Kỳ này <b>chi + khoản riêng + đầu tư nhiều hơn tiền lời</b> ' + fmtMoney(-r.qd) + ' → đang lấy vào tiền tiết kiệm cũ (hoặc còn khoản chưa nhập giá vốn / chưa ghi).</span></div>';
   /* ghi tiền đưa vợ */
   const qf = state.qForm || (state.qForm = { a: '', d: '' });
   h += '<div class="sec">💝 Ghi tiền đưa về cho vợ</div><div class="card">' +
@@ -5468,15 +5506,15 @@ function renderQdPanel() {
     '<div class="chips catchips">' + [200000, 300000, 500000, 1000000, 2000000, 5000000].map(a => '<button type="button" class="chip" data-qa="' + a + '">' + fmtNum(a) + '</button>').join('') + '</div>' +
     '<label class="field"><span>Ngày đưa</span><input id="qDate" type="date" value="' + (parseYMD(qf.d) ? qf.d : t) + '"></label>' +
     '<button type="button" class="btn primary block" data-q="addvo">＋ Ghi tiền đưa vợ</button></div>';
-  const vos = state.books.expenses.filter(e => e.cat === 'vo' && e.d >= rg.a && e.d <= rg.b).sort((a, b) => b.d.localeCompare(a.d) || b.u.localeCompare(a.u));
-  if (vos.length) h += '<div class="month-h"><span>Đã đưa vợ ' + esc(L.n) + '</span><span>' + fmtMoney(r.expVo) + '</span></div><div class="hlist">' + vos.map(e =>
-    '<button type="button" class="hrow" data-x="' + esc(e.id) + '"><div class="m"><div class="n">' + DOW_VN[dowOf(e.d)] + ', ' + ymdToDisplay(e.d) + '</div>' + (e.note ? '<div class="s">' + esc(e.note) + '</div>' : '') + '</div><div class="r"><div class="t">' + fmtMoney(e.a) + '</div></div></button>').join('') + '</div>';
+  const vos = state.books.expenses.filter(e => catOff(e.cat) && e.d >= rg.a && e.d <= rg.b).sort((a, b) => b.d.localeCompare(a.d) || b.u.localeCompare(a.u));
+  if (vos.length) h += '<div class="month-h"><span>Khoản riêng & đầu tư ' + esc(L.n) + '</span><span>' + fmtMoney(r.expVo + r.expInv) + '</span></div><div class="hlist">' + vos.map(e =>
+    '<button type="button" class="hrow" data-x="' + esc(e.id) + '"><div class="m"><div class="n">' + esc(catLabel(e.cat)) + '</div><div class="s">' + DOW_VN[dowOf(e.d)] + ', ' + ymdToDisplay(e.d) + (e.note ? ' · ' + esc(e.note) : '') + '</div></div><div class="r"><div class="t">' + fmtMoney(e.a) + '</div></div></button>').join('') + '</div>';
   /* từng phần của kỳ */
   const parts = rpParts(p.k, p.d).map(x => Object.assign(x, { r: rangeReport(x.a, x.b) }));
   h += '<div class="sec"><span>' + (p.k === 'week' ? 'Từng ngày' : p.k === 'month' ? 'Từng tuần' : 'Từng tháng') + '</span></div><div class="card ptab p3">' +
-    '<div class="pr ph"><span></span><span>Lời</span><span>Đưa vợ</span><span>Tiết kiệm</span></div>' + parts.map(x => {
+    '<div class="pr ph"><span></span><span>Lời</span><span>Riêng+ĐT</span><span>Tiết kiệm</span></div>' + parts.map(x => {
       const em = x.r.empty, tag = x.go ? 'button type="button" data-rgo="' + x.go + '"' : 'div';
-      return '<' + tag + ' class="pr' + (em ? ' em' : '') + (x.a <= t && x.b >= t ? ' cur' : '') + '"><span>' + esc(x.t) + '</span><span>' + (em ? '–' : fmtShort(x.r.left)) + '</span><span>' + (em || !x.r.expVo ? '–' : fmtShort(x.r.expVo)) + '</span><b class="' + (x.r.qd < 0 ? 'red' : 'green') + '">' + (em ? '–' : fmtShort(x.r.qd)) + '</b></' + (x.go ? 'button' : 'div') + '>';
+      return '<' + tag + ' class="pr' + (em ? ' em' : '') + (x.a <= t && x.b >= t ? ' cur' : '') + '"><span>' + esc(x.t) + '</span><span>' + (em ? '–' : fmtShort(x.r.left)) + '</span><span>' + (em || !(x.r.expVo + x.r.expInv) ? '–' : fmtShort(x.r.expVo + x.r.expInv)) + '</span><b class="' + (x.r.qd < 0 ? 'red' : 'green') + '">' + (em ? '–' : fmtShort(x.r.qd)) + '</b></' + (x.go ? 'button' : 'div') + '>';
     }).join('') + '</div>';
   /* vì sao tiền thật trong túi có thể khác */
   const custDebt = state.invoices.reduce((a, i) => a + debtOf(i), 0), sv = stockValue();
@@ -5491,7 +5529,7 @@ function renderQdPanel() {
   h += '<div class="sec">Bảo mật</div><div class="card">' +
     '<label class="chk" style="margin-top:0"><input type="checkbox" data-q="blk"' + (m.qdBooksLock ? ' checked' : '') + '><span><b>Khóa luôn cả tab Sổ Sách</b> — người khác cầm máy không xem được lời lỗ, chi phí, sổ nợ.</span></label>' +
     '<div class="row" style="margin-top:12px"><button type="button" class="btn sm tinted" data-q="lock">🔒 Khóa lại</button><button type="button" class="btn sm tinted" data-q="chpin">Đổi mã PIN</button></div></div>' +
-    '<p class="set-note">Tiết kiệm = <b>Lời</b> (doanh thu − vốn hàng − lương thợ − chi tiệm − chi gia đình) <b>− tiền đưa vợ</b>. App tự tính, anh chỉ cần ghi đủ chi phí và tiền đưa vợ. Tiền mượn nợ / trả nợ không tính vào đây. Mã PIN chỉ lưu trên máy này (iPhone và máy tính đặt riêng); không nằm trong hóa đơn, báo cáo chép hay file gửi khách.</p>';
+    '<p class="set-note">Tiết kiệm = <b>Lời</b> (doanh thu − vốn hàng − lương thợ − chi tiệm − chi gia đình) <b>− khoản riêng</b> (đưa vợ, biếu ba mẹ, cho em út) <b>− tiền đầu tư</b>. App tự tính, anh chỉ cần ghi đủ. Khoản riêng ghi ở Chi phí → 🔒 Riêng (cần mã PIN mới xem được). Tiền mượn nợ / trả nợ không tính vào đây. Mã PIN chỉ lưu trên máy này (iPhone và máy tính đặt riêng); không nằm trong hóa đơn, báo cáo chép hay file gửi khách.</p>';
   box.innerHTML = h;
 }
 function addVo() {
@@ -5686,7 +5724,7 @@ function detGrp(title, sum) { return '<div class="dgrp"><span>' + esc(title) + '
 function detTotal(title, v, cls) { return '<div class="dtot"><span>' + esc(title) + '</span><b class="' + (cls || '') + '">' + v + '</b></div>'; }
 function dayLbl(d) { return DOW_VN[dowOf(d)] + ' ' + shortDM(d); }
 function invsIn(a, b) { return state.invoices.filter(i => i.date >= a && i.date <= b).sort((x, y) => x.date.localeCompare(y.date) || x.createdAt.localeCompare(y.createdAt)); }
-function expsIn(a, b, g) { return state.books.expenses.filter(e => e.d >= a && e.d <= b && (g ? (g === 'cat' ? true : catGrp(e.cat) === g) : catGrp(e.cat) !== 'vo')).sort((x, y) => x.d.localeCompare(y.d) || x.u.localeCompare(y.u)); }
+function expsIn(a, b, g) { return state.books.expenses.filter(e => e.d >= a && e.d <= b && (g ? (g === 'cat' ? true : catGrp(e.cat) === g) : !catOff(e.cat))).sort((x, y) => x.d.localeCompare(y.d) || x.u.localeCompare(y.u)); }
 function wagesIn(a, b) { return state.books.wages.filter(w => w.sat >= a && w.sat <= b && wageGross(w) > 0).sort((x, y) => x.sat.localeCompare(y.sat)); }
 function itemsTxt(inv) { const n = inv.items.length; return inv.items.slice(0, 2).map(it => shortName(it.name, 26)).join(', ') + (n > 2 ? ' +' + (n - 2) + ' món' : ''); }
 function invRowsHTML(list, valFn, subFn) {
@@ -5761,8 +5799,10 @@ function showDet(kind, a, b) {
     if (invs.length) h += detGrp('💰 Làm được · ' + invs.length + ' đơn', fmtMoney(r.sales)) + invRowsHTML(invs, inv => fmtMoney(invSales(inv)), inv => itemsTxt(inv) + ' · vốn ' + fmtShort(invCost(inv)));
     const ch = chiHTML(a, b, '');
     if (ch) h += '<div class="dsep">💸 Chi ' + fmtMoney(r.chi) + '</div>' + ch;
+    const ivs = expsIn(a, b, 'inv');
+    if (ivs.length) h += detGrp('📈 Đầu tư (không tính vào chi)', fmtMoney(r.expInv)) + expRowsHTML(ivs);
     const vos = expsIn(a, b, 'vo');
-    if (vos.length && state.qdOpen) h += detGrp('💝 Đưa vợ', fmtMoney(r.expVo)) + expRowsHTML(vos);
+    if (vos.length && state.qdOpen) h += detGrp('🔒 Khoản riêng', fmtMoney(r.expVo)) + expRowsHTML(vos);
     h = h ? h + detTotal(r.left < 0 ? 'LỖ ngày này' : 'LỜI ngày này', sMoney(r.left), r.left < 0 ? 'red' : 'green') : '<p class="dnote">Ngày này chưa có đơn hay khoản chi nào.</p>';
   } else if (kind === 'paidin') {
     title = '💵 Khách trả cho đơn ' + per;
