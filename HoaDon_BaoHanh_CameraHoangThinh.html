@@ -1080,7 +1080,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.5.1';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -1149,8 +1149,8 @@ const EXP_CATS = [
   { k: 'an', g: 'shop', t: '🍜 Ăn uống đi làm' },
   { k: 'xg', g: 'shop', t: '🤝 Tiền xã giao', q: [100000, 200000, 300000, 500000] }, /* v2.5 */
   { k: 'xang', g: 'shop', t: '⛽ Xăng xe' },
-  { k: 'dt', g: 'shop', t: '📱 Điện thoại, mạng' },
-  { k: 'nha', g: 'shop', t: '🏪 Mặt bằng, điện nước tiệm' },
+  { k: 'dt', g: 'shop', t: '📱 Điện thoại, mạng', hide: true }, /* v2.5.1: anh Hoà bỏ */
+  { k: 'nha', g: 'shop', t: '🏪 Mặt bằng, điện nước tiệm', hide: true }, /* v2.5.1: anh Hoà bỏ */
   { k: 'vattu', g: 'shop', t: '🔧 Vật tư, dụng cụ' },
   { k: 'ship', g: 'shop', t: '🚚 Tiền lấy hàng' },
   { k: 'khac', g: 'shop', t: '📦 Khác (tiệm)' },
