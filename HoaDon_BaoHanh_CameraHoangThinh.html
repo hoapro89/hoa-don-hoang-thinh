@@ -1080,7 +1080,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.5.1';
+const APP_VERSION = '2.6';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -1124,10 +1124,10 @@ const DEFAULT_SETTINGS = {
   phone: '0979.741.089',
   prefix: 'HT',
   accountName: 'NGUYỄN VĂN HOÀ',
-  bank1Name: 'Nam A Bank',
-  bank1No: '0979741089',
-  bank2Name: 'Vietcombank',
-  bank2No: '0621000389925',
+  bank1Name: 'Vietcombank', /* v2.6: anh Hoà bỏ Nam A Bank, chỉ dùng Vietcombank */
+  bank1No: '0621000389925',
+  bank2Name: '',
+  bank2No: '',
   terms: DEFAULT_TERMS,
   thanks: 'Cảm ơn quý khách đã tin tưởng và ủng hộ!',
   quick: DEFAULT_QUICK,
@@ -4967,7 +4967,9 @@ function moveDialog(sk) {
    - nút Cáp 6 cũ → "Cáp 6 Trong Nhà"; thêm nút "Cáp 6 Ngoài Trời" (giá tự nhập)
    - liên kết mặt hàng kho (tìm theo tên) với nút chọn nhanh để bán ra tự trừ kho.
    Chỉ THÊM liên kết, không xóa gì; chạy lại cũng không trùng (theo id). */
-const SETUP_REV = 4;
+const SETUP_REV = 5;
+/* v2.6: ảnh mã QR Vietcombank 0621000389925 (NGUYEN VAN HOA) — anh Hoà gửi 09/12/2026, đã cắt gọn + kiểm tra đọc đúng số TK */
+const VCB_QR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAewAAAHsCAAAAAA1QcG8AAAFaklEQVR42u3dQY4cOQxFwS9j7n9l+gQNlEakMssdsTTsdnU9KBeEwFwVfos/vgKxERuxERuxERuxERuxERuxxUZsxEZsxEZsxEZsxEZsxBYbsREbsREbsREbsREbsRFbbMRGbMRGbMRGbMRGbMRGbLERm3/Nf7v/YA18iPrh53/y59n8t12fMw99ht3P42R7jCM2YiM2YiM2YiM2YiM2OZ6N52A2mw9mxdX0f62DmfbEz5/+3pxsxBYbsREbsREbsREbsRGbXJmNZ3Nm2zUTrs375yef7ZOfs5pm+BPfm5PtMY7YiI3YiI3YiI3YiI3YZGw2noEZ+8lMuAbuhK+Ln9/JRmzERmyxERuxERuxERuxya+ZjedgRl0D+8x395w72YiN2IiN2IiN2GIjNmIjNvk1s/Gbd6RP3sVZA/fMv+V7c7I9xhEbsREbsREbsREbsRGbHM/G18W58XrBn0/sXXGyERuxERuxxUZsxEZsxEZsrlv14j0qadpnUk3/73rxnXAnG7HFRmzERmzERmzERmzEJmOz8XUwc+6aM5/8zJuz7nVxb4yTjdhiIzZiIzZiIzZiIzZik0fvjZ/s/Z6YyeehGXg13VEvs3E8xhEbscVGbMRGbMRGbMQmT+4b332v5fT8fHqnysnvO/1dOdmIjdhiIzZiIzZiIzZiIza5fm/8ZEd310x4XdxJMrE3pg5+X/fGERuxxUZsxEZsxEZsxEZs8pp746tpDpzh93t23dOupnvs5WQjNmIjNmKLjdiIjdiIjdjk7e/iTO7t617De0i63uNZA+8h7fqenWyPccRGbMRGbMRGbMRGbMQmV3aqpGkHSy7uNl8D+2Ey/Ds62YgtNmIjNmIjNmIjNmIjNrm+U2UN7CfJwBx7XZxFZ2Afi5ON2IgtNmIjNmIjNmIjNmKT67Pxrt3aa3hWXOm5s50X3BVfdqrgMY7YiC02YiM2YiM2YiM2eeO+8RrY+11PfSm5d789AzNwJxuxxUZsxEZsxEZsxEZsxCZX9o1X053wGrhb3nUHew3sP8/Ae0idbMQWG7ERG7ERG7ERG7ERm3zVvfGJf5uH9sZk4G65k43YiC02YiM2YiM2YiM2YpPX3BvPwO6Rm7u41/Dd9afuqDvZHuOIjdiIjdiIjdiIjdiITY7fxbl75/mnP5+eye9+/q572p/MzJ/aqe5ke4wjNmIjNmIjNmIjNmIjNvlfs/FKzz3qkxn1Gpix1/Ds/eTvexcnYiM2YouN2IiN2IiN2IhNXrNTJQPvuNzdvz3xbs1q2q8+8TO9ixOxEVtsxEZsxEZsxEZsxCZf+y7O3RlyDbxnc2KmvQYidb2v08n2GEdsxEZsxEZsxEZsxEZs0rpTJQc7WDJwh7ya3nHZ9c7QvGD3uJPtMY7YiI3YiI3YiI3YiI3YpPXeeIbfX1kXZ+D5whm7k43YYiM2YiM2YiM2YiM2YpOxe+MZeA/myc88eafn7px8Ypf49DzcyfYYR2zERmzERmzERmzERmzSOhvP8I6RHMy9V9O+7ol3fXZ9z/aNIzZii43YiI3YiI3YiI3Y5NHZeC7uV1nD98NzcQf4T59nOdmIjdiILTZiIzZiIzZiIzb5LbPxDMzJP9m7srtHZWKW7l2ciI3YiI3YYiM2YiM2YiM2+arZeL1sf8gn97Fr4P2bXe8JnfienWyPccRGbMRGbMRGbMRGbMQmx7Pxp/Zp774TswY+Qw3fM1/2jeMxjtiILTZiIzZiIzZiIzZTVvkOnGzERmzERmzERmzERmzERmyxERuxERuxERuxERuxERuxxUZsxEZsxEZsxEZsxEZsxBYbsREbsREbsREbsREbsRFbbMRGbL7VX2keBOfcerIYAAAAAElFTkSuQmCC';
 /* Mỗi đợt (rev) chạy đúng 1 lần theo settings.setupRev; máy chưa chạy đợt trước sẽ chạy lần lượt. Chỉ THÊM, không xóa, không trùng (theo id). */
 function runSetupMigrations() {
   const S = state.settings;
@@ -5051,6 +5053,17 @@ function runSetupMigrations() {
       e.cat = m[2]; e.u = now; k++;
     });
     if (k) { booksChanged = true; notes.push('Chuyển ' + k + ' khoản chi cũ sang mục mới (xã giao, đầu tư, mua đồ cho vợ/nhà, cho em út)'); }
+  }
+  /* Đợt 5 (v2.6): bỏ Nam A Bank, Vietcombank lên ô ngân hàng 1 (nhắn nhắc nợ dùng ô 1) + gắn sẵn ảnh QR Vietcombank */
+  if (rev < 5) {
+    const isNamA = x => /nam\s*a/i.test(str(x));
+    if (isNamA(S.bank1Name) || isNamA(S.bank2Name)) {
+      S.bank1Name = 'Vietcombank'; S.bank1No = '0621000389925';
+      S.bank2Name = ''; S.bank2No = '';
+      store.setRaw(LS_KEYS.qr1, VCB_QR);
+      store.remove(LS_KEYS.qr2);
+      notes.push('Bỏ tài khoản Nam A Bank, chỉ còn Vietcombank 0621000389925 + đã gắn ảnh mã QR Vietcombank (tự in lên hóa đơn)');
+    }
   }
   S.setupRev = SETUP_REV;
   store.set(LS_KEYS.settings, S);
