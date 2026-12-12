@@ -1080,7 +1080,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.6';
+const APP_VERSION = '2.6.1';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -5505,9 +5505,8 @@ function renderQdPanel() {
   const rg = rpRange(p.k, p.d), r = rangeReport(rg.a, rg.b), L = rpLabel(p.k, p.d);
   h += '<div class="netcard qdcard' + (r.qd < 0 ? ' neg' : '') + '"><small>TIẾT KIỆM ' + esc(L.n) + '</small><b>' + sMoney(r.qd) + '</b><span>= lời − khoản riêng − đầu tư</span></div>';
   h += '<div class="card" style="margin-top:10px">' +
-    '<div class="kv"><span>Lời của tiệm</span><b>' + sMoney(r.shop) + '</b></div>' +
-    '<div class="kv sub"><span>đã trừ vốn hàng, lương thợ, chi tiệm</span><b></b></div>' +
-    '<div class="kv"><span>− Chi gia đình (anh tự chi)</span><b>' + fmtMoney(r.expHome) + '</b></div>' +
+    '<div class="kv"><span>Lời (từ Báo cáo)</span><b>' + sMoney(r.left) + '</b></div>' +
+    '<div class="kv sub"><span>đã trừ vốn hàng, lương thợ, chi tiệm &amp; chi gia đình</span><b></b></div>' +
     EXP_CATS.filter(c => c.g === 'vo' && r.byVo.get(c.k)).map(c => '<div class="kv"><span>− ' + esc(c.t.replace(/^\S+\s/, '')) + '</span><b>' + fmtMoney(r.byVo.get(c.k)) + '</b></div>').join('') +
     (r.expInv ? '<div class="kv"><span>− Tiền đầu tư (' + r.invN + ' lần)</span><b>' + fmtMoney(r.expInv) + '</b></div>' : '') +
     '<div class="kv res total"><span>= TIẾT KIỆM</span><b class="' + (r.qd < 0 ? 'red' : 'green') + '">' + sMoney(r.qd) + '</b></div></div>';
