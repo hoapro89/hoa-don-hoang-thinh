@@ -570,7 +570,7 @@ button.tile:active{opacity:.75}
 .netcard.qdcard.neg b{color:var(--red)}
 @media (prefers-color-scheme:dark){.netcard.qdcard{background:rgba(255,201,77,.16)}.netcard.qdcard b{color:#FFC94D}}
 .ptab{padding-top:8px;padding-bottom:8px}
-.ptab .pr{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr 1fr;gap:4px;align-items:center;width:100%;padding:9px 0;border:0;border-top:.5px solid var(--sep);background:none;color:var(--text);font:inherit;font-size:14px;text-align:right}
+.ptab .pr{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr 1fr 1fr;gap:3px;align-items:center;width:100%;padding:9px 0;border:0;border-top:.5px solid var(--sep);background:none;color:var(--text);font:inherit;font-size:14px;text-align:right}
 .ptab .pr > :first-child{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ptab .pr b{font-weight:800}
 .ptab .pr.ph{border-top:0;padding-top:0;font-size:12px;font-weight:700;color:var(--text2)}
@@ -580,7 +580,8 @@ button.tile:active{opacity:.75}
 .ptab button.pr:active{background:var(--fill)}
 .ptab .green{color:var(--green)}.ptab .red{color:var(--red)}
 .ptab .pr .ship{color:var(--orange);font-weight:700}
-@media (max-width:359px){.ptab .pr{grid-template-columns:1.7fr 1fr 1fr 1fr 1fr;font-size:12.5px;gap:2px}.ptab .pr.ph{font-size:11px}}
+.ptab .pr .xg{color:var(--text2);font-weight:700}
+@media (max-width:359px){.ptab .pr{grid-template-columns:1.9fr 1fr 1fr 1fr 1fr 1fr;font-size:11.5px;gap:1px}.ptab .pr.ph{font-size:10px}}
 .qdlock{margin-top:16px;padding:26px 18px;border-radius:18px;background:var(--card);box-shadow:var(--shadow);text-align:center}
 .qdlock .ic{font-size:44px;line-height:1}
 .qdlock b{display:block;margin-top:10px;font-size:19px;font-weight:800}
@@ -1082,7 +1083,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.7';
+const APP_VERSION = '2.7.1';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -5189,7 +5190,7 @@ function setupBooks() {
    ========================================================= */
 function rangeReport(a, b) {
   const inR = d => d >= a && d <= b;
-  const r = { a, b, n: 0, sales: 0, cost: 0, outLab: 0, vat: 0, debt: 0, debtN: 0, miss: 0, cash: 0, byM: { cash: 0, bank: 0, '': 0 }, paidIn: 0, inM: { cash: 0, bank: 0, '': 0 }, oldPays: [], oldSum: 0, wages: 0, bonus: 0, wageN: 0, expShop: 0, expHome: 0, expN: 0, expVo: 0, voN: 0, expInv: 0, invN: 0, ship: 0, byVo: new Map(), byCat: new Map() };
+  const r = { a, b, n: 0, sales: 0, cost: 0, outLab: 0, vat: 0, debt: 0, debtN: 0, miss: 0, cash: 0, byM: { cash: 0, bank: 0, '': 0 }, paidIn: 0, inM: { cash: 0, bank: 0, '': 0 }, oldPays: [], oldSum: 0, wages: 0, bonus: 0, wageN: 0, expShop: 0, expHome: 0, expN: 0, expVo: 0, voN: 0, expInv: 0, invN: 0, ship: 0, xang: 0, byVo: new Map(), byCat: new Map() };
   state.invoices.forEach(inv => {
     const mine = inR(inv.date);
     payList(inv).forEach(q => {
@@ -5213,6 +5214,7 @@ function rangeReport(a, b) {
     if (g === 'vo') { r.expVo += e.a; r.voN++; r.byVo.set(e.cat, (r.byVo.get(e.cat) || 0) + e.a); return; }
     if (g === 'inv') { r.expInv += e.a; r.invN++; return; } /* v2.5: đầu tư — không tính vào chi */
     r.expN++;
+    if (e.cat === 'xang') r.xang += e.a; /* v2.7.1: tiền xăng */
     if (e.cat === 'ship') r.ship += e.a; /* v2.7: tiền lấy hàng (cột riêng trong bảng từng ngày) */
     if (g === 'home') r.expHome += e.a; else r.expShop += e.a;
     r.byCat.set(e.cat, (r.byCat.get(e.cat) || 0) + e.a);
@@ -5344,17 +5346,21 @@ function renderSumPanel() {
   /* từng ngày / tuần / tháng */
   const parts = rpParts(p.k, p.d).map(x => Object.assign(x, { r: rangeReport(x.a, x.b) }));
   h += '<div class="sec"><span>' + (p.k === 'week' ? 'Từng ngày' : p.k === 'month' ? 'Từng tuần' : 'Từng tháng') + '</span><small>' + (p.k === 'week' ? 'bấm ngày để xem · lương tính vào T7' : 'bấm để xem chi tiết') + '</small></div><div class="card ptab">' +
-    '<div class="pr ph"><span></span><span>Làm được</span><span>Chi</span><span>Lời</span><span>Lấy hàng</span></div>' + parts.map(x => {
+    '<div class="pr ph"><span></span><span>Làm được</span><span>Chi</span><span>Lời</span><span>Lấy hàng</span><span>Xăng</span></div>' + parts.map(x => {
       const em = x.r.empty, tg = x.go || !em, tag = x.go ? 'button type="button" data-rgo="' + x.go + '"' : !em ? 'button type="button" data-det="day" data-da="' + x.a + '"' : 'div';
-      return '<' + tag + ' class="pr' + (em ? ' em' : '') + (x.a <= t && x.b >= t ? ' cur' : '') + '"><span>' + esc(x.t) + '</span><span>' + (em ? '–' : fmtShort(x.r.sales)) + '</span><span>' + (em ? '–' : fmtShort(x.r.chi)) + '</span><b class="' + (x.r.left < 0 ? 'red' : 'green') + '">' + (em ? '–' : fmtShort(x.r.left)) + '</b><span class="ship">' + (em || !x.r.ship ? '–' : fmtShort(x.r.ship)) + '</span></' + (tg ? 'button' : 'div') + '>';
+      return '<' + tag + ' class="pr' + (em ? ' em' : '') + (x.a <= t && x.b >= t ? ' cur' : '') + '"><span>' + esc(x.t) + '</span><span>' + (em ? '–' : fmtShort(x.r.sales)) + '</span><span>' + (em ? '–' : fmtShort(x.r.chi)) + '</span><b class="' + (x.r.left < 0 ? 'red' : 'green') + '">' + (em ? '–' : fmtShort(x.r.left)) + '</b><span class="ship">' + (em || !x.r.ship ? '–' : fmtShort(x.r.ship)) + '</span><span class="xg">' + (em || !x.r.xang ? '–' : fmtShort(x.r.xang)) + '</span></' + (tg ? 'button' : 'div') + '>';
     }).join('') + '</div>';
   /* v2.7: tổng tiền lấy hàng. Tuần làm việc = Thứ 2 → Thứ 7 (Chủ nhật nằm ngoài, hiện riêng nếu có) */
   if (p.k === 'week') {
-    const wk = rangeReport(addDaysYMD(rg.a, 1), rg.b), sun = r.ship - wk.ship;
+    const wk = rangeReport(addDaysYMD(rg.a, 1), rg.b), sun = r.ship - wk.ship, sunX = r.xang - wk.xang;
     h += '<div class="card" style="margin-top:10px"><div class="kv tap" data-det="shipwk"><span class="wrap">🚚 Tiền lấy hàng T2 → T7</span><b class="orange">' + fmtMoney(wk.ship) + '</b></div>' +
-      (sun > 0 ? '<div class="kv sub"><span class="wrap">Chủ nhật ' + shortDM(rg.a) + ' có ' + fmtMoney(sun) + ' (không tính vào T2 → T7)</span><b></b></div>' : '') + '</div>';
-  } else if (r.ship) {
-    h += '<div class="card" style="margin-top:10px"><div class="kv tap" data-det="cat:ship"><span class="wrap">🚚 Tiền lấy hàng ' + esc(L.n) + '</span><b class="orange">' + fmtMoney(r.ship) + '</b></div></div>';
+      (sun > 0 ? '<div class="kv sub"><span class="wrap">Chủ nhật ' + shortDM(rg.a) + ' có ' + fmtMoney(sun) + ' (không tính vào T2 → T7)</span><b></b></div>' : '') +
+      '<div class="kv tap" data-det="xangwk"><span class="wrap">⛽ Tiền xăng T2 → T7</span><b class="orange">' + fmtMoney(wk.xang) + '</b></div>' +
+      (sunX > 0 ? '<div class="kv sub"><span class="wrap">Chủ nhật ' + shortDM(rg.a) + ' có ' + fmtMoney(sunX) + ' (không tính vào T2 → T7)</span><b></b></div>' : '') + '</div>';
+  } else if (r.ship || r.xang) {
+    h += '<div class="card" style="margin-top:10px">' +
+      (r.ship ? '<div class="kv tap" data-det="cat:ship"><span class="wrap">🚚 Tiền lấy hàng ' + esc(L.n) + '</span><b class="orange">' + fmtMoney(r.ship) + '</b></div>' : '') +
+      (r.xang ? '<div class="kv tap" data-det="cat:xang"><span class="wrap">⛽ Tiền xăng ' + esc(L.n) + '</span><b class="orange">' + fmtMoney(r.xang) + '</b></div>' : '') + '</div>';
   }
   h += '<div class="sec">Khách trả cho đơn ' + esc(L.n) + '</div><div class="card">' +
     '<div class="kv tap" data-det="paidin"><span>Đã trả (' + r.n + ' đơn)</span><b class="green">' + fmtMoney(r.paidIn) + '</b></div>' +
@@ -6216,7 +6222,8 @@ function setupMoney() {
     const dt = e.target.closest('[data-det]');
     if (dt) {
       if (dt.dataset.det === 'day') showDet('day', dt.dataset.da, dt.dataset.da);
-      else if (dt.dataset.det === 'shipwk') { const p = rpState(), rg = rpRange(p.k, p.d); showDet('cat:ship', addDaysYMD(rg.a, 1), rg.b); } /* v2.7: chi tiết tiền lấy hàng T2 → T7 */
+      else if (dt.dataset.det === 'shipwk') { const p = rpState(), rg = rpRange(p.k, p.d); showDet('cat:ship', addDaysYMD(rg.a, 1), rg.b); }
+      else if (dt.dataset.det === 'xangwk') { const p = rpState(), rg = rpRange(p.k, p.d); showDet('cat:xang', addDaysYMD(rg.a, 1), rg.b); } /* v2.7: chi tiết tiền lấy hàng T2 → T7 */
       else { const p = rpState(), rg = rpRange(p.k, p.d); showDet(dt.dataset.det, rg.a, rg.b); }
       return;
     }
