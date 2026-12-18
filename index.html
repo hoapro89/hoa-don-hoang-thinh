@@ -156,6 +156,9 @@ input[type="date"]::-webkit-date-and-time-value{text-align:left;margin:0}
 .seg button.on{background:var(--segon);color:var(--brand);font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .seg button.on[data-w="0"]{color:var(--text)}
 .seg-tall button{min-height:42px;font-size:15px}
+/* v2.8: 3 cách trả tiền → chia 3 cột, chữ được xuống dòng */
+#payMeth{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#payMeth button{white-space:normal;line-height:1.2;font-size:13.5px;padding:6px 3px}
 #xGrp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))} /* v2.5: 4 nhóm chi → 2×2 */
 /* Nút chọn bảo hành (6 mức): iPhone xếp 2 hàng × 3 nút cho chữ không bị chật; màn rộng 1 hàng 6 nút */
 .seg.seg-w{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -703,7 +706,7 @@ button.tile:active{opacity:.75}
     <div class="pay" id="payBox">
       <span class="lbl">Khách thanh toán</span>
       <div class="seg seg-tall" id="payMode"><button type="button" data-v="full" class="on">✓ Đã trả đủ</button><button type="button" data-v="debt">Ghi nợ</button></div>
-      <div class="seg seg-tall" id="payMeth" style="margin-top:8px"><button type="button" data-m="cash">💵 Tiền mặt</button><button type="button" data-m="bank">🏦 Chuyển khoản</button></div>
+      <div class="seg seg-tall" id="payMeth" style="margin-top:8px"><button type="button" data-m="cash">💵 Tiền mặt</button><button type="button" data-m="bank">🏦 Chuyển khoản</button><button type="button" data-m="kem">👷 Thợ Kém thu</button></div>
       <div id="payDebt" hidden>
         <label class="field"><span>Khách trả trước (đ) – để trống nếu chưa trả đồng nào</span><input id="fPaid" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"></label>
         <div class="pay-line"><span>Khách còn nợ</span><b id="sDebt">0đ</b></div>
@@ -1083,7 +1086,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.7.1';
+const APP_VERSION = '2.8';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -1173,7 +1176,7 @@ const EXP_GRPS = [['shop', 'Chi của tiệm'], ['home', 'Chi gia đình'], ['in
 function catLocked(k) { return catGrp(k) === 'vo'; }
 function catOff(k) { const g = catGrp(k); return g === 'vo' || g === 'inv'; } /* không phải chi phí: chỉ trừ ở Tiết kiệm */
 const CARE_DAYS = 30; /* v1.8: nhắc khách khi bảo hành còn ≤ 30 ngày hoặc đã hết trong vòng 30 ngày */
-const PAY_M = { cash: '💵 Tiền mặt', bank: '🏦 Chuyển khoản' };
+const PAY_M = { cash: '💵 Tiền mặt', bank: '🏦 Chuyển khoản', kem: '👷 Thợ Kém thu' }; /* v2.8: thêm 'kem' = khách trả cho thợ Kém, tiền đang ở chỗ Kém */
 
 /* Trạng thái toàn cục của ứng dụng */
 const state = {
@@ -2178,7 +2181,7 @@ function sanitizeInvoice(x) {
   const total = subtotal - discount + vat;
   /* v1.7: các lần khách trả tiền. null = đã trả đủ ngay ngày lập (mọi đơn cũ) */
   /* v1.8: hình thức trả tiền: pm của đơn ('cash' | 'bank' | '' = chưa ghi), m của từng lần trả (trống = theo pm) */
-  const pmOk = v => (v === 'cash' || v === 'bank' ? v : '');
+  const pmOk = v => (v === 'cash' || v === 'bank' || v === 'kem' ? v : '');
   let pm = pmOk(x.pm);
   let pays = null;
   if (Array.isArray(x.pays)) {
@@ -2349,7 +2352,7 @@ function restoreDraft() {
     f.terms = d.form.terms != null ? str(d.form.terms) : state.settings.terms;
     f.payMode = d.form.payMode === 'debt' ? 'debt' : 'full';
     f.paid = Math.max(0, Math.round(num(d.form.paid)));
-    if (d.form.pm === 'cash' || d.form.pm === 'bank' || d.form.pm === '') f.pm = d.form.pm;
+    if (d.form.pm === 'cash' || d.form.pm === 'bank' || d.form.pm === 'kem' || d.form.pm === '') f.pm = d.form.pm;
     f.outLabor = Math.max(0, Math.round(num(d.form.outLabor)));
     f.outNote = str(d.form.outNote);
     f.kind = d.form.kind === 'quote' && !isWorker() ? 'quote' : 'inv';
@@ -3462,7 +3465,7 @@ function collectDebt(id) {
   content.innerHTML = '<div class="rs-info">' + esc(inv.customer.name || 'Khách lẻ') + ' · đơn ' + esc(inv.id) + '<br>Đang nợ: <b>' + fmtMoney(d) + '</b></div>' +
     '<label class="field" style="margin-top:12px"><span>Số tiền khách trả (đ)</span><input id="cdAmt" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + fmtNum(d) + '"></label>' +
     '<label class="field"><span>Ngày trả</span><input id="cdDate" type="date" value="' + todayStr() + '"></label>' +
-    '<label class="field"><span>Khách trả bằng</span><select id="cdM"><option value="cash">💵 Tiền mặt</option><option value="bank"' + (inv.pm === 'bank' ? ' selected' : '') + '>🏦 Chuyển khoản</option></select></label>';
+    '<label class="field"><span>Khách trả bằng</span><select id="cdM"><option value="cash">💵 Tiền mặt</option><option value="bank"' + (inv.pm === 'bank' ? ' selected' : '') + '>🏦 Chuyển khoản</option><option value="kem"' + (inv.pm === 'kem' ? ' selected' : '') + '>👷 Thợ Kém thu</option></select></label>';
   content.querySelector('#cdAmt').addEventListener('input', e => moneyInput(e.target));
   uiDialog({
     title: 'Thu nợ',
@@ -4356,7 +4359,7 @@ function refreshStockUI() {
 
 /* ---------- Số liệu 1 tháng ---------- */
 function monthReport(ym) {
-  const r = { ym, n: 0, sales: 0, vat: 0, cost: 0, disc: 0, debt: 0, debtN: 0, cash: 0, byM: { cash: 0, bank: 0, '': 0 }, bankList: [], missing: [], items: new Map(), wages: 0, wageAdv: 0, wageN: 0, byWorker: new Map(), exp: 0, expN: 0, expShop: 0, expHome: 0, byCat: new Map(), stockBuy: 0, outLab: 0, outList: [], bonus: 0 };
+  const r = { ym, n: 0, sales: 0, vat: 0, cost: 0, disc: 0, debt: 0, debtN: 0, cash: 0, byM: { cash: 0, bank: 0, kem: 0, '': 0 }, bankList: [], missing: [], items: new Map(), wages: 0, wageAdv: 0, wageN: 0, byWorker: new Map(), exp: 0, expN: 0, expShop: 0, expHome: 0, byCat: new Map(), stockBuy: 0, outLab: 0, outList: [], bonus: 0 };
   state.invoices.forEach(inv => {
     /* tiền thực thu trong tháng (kể cả thu nợ của đơn tháng trước), tách tiền mặt / chuyển khoản */
     payList(inv).forEach(q => {
@@ -4489,6 +4492,7 @@ function renderReport() {
     '<div class="kv sub"><span>gồm cả tiền thu nợ của các tháng trước</span><b></b></div>' +
     '<div class="kv sub"><span>💵 Tiền mặt</span><b>' + fmtMoney(r.byM.cash) + '</b></div>' +
     '<div class="kv sub"><span>🏦 Chuyển khoản (' + r.bankList.length + ' lần)</span><b>' + fmtMoney(r.byM.bank) + '</b></div>' +
+    (r.byM.kem ? '<div class="kv sub"><span>👷 Thợ Kém thu (tiền đang ở chỗ Kém)</span><b>' + fmtMoney(r.byM.kem) + '</b></div>' : '') +
     (r.byM[''] ? '<div class="kv sub"><span>chưa ghi cách trả (đơn cũ)</span><b>' + fmtMoney(r.byM['']) + '</b></div>' : '') +
     (r.bankList.length ? '<button type="button" class="btn sm tinted block" data-bact="bank" style="margin:8px 0 4px">🏦 Đối chiếu sao kê ngân hàng ›</button><div id="bBank" hidden></div>' : '') +
     (r.stockBuy ? '<div class="kv"><span class="wrap">Tiền nhập hàng vào kho (đã nằm trong giá vốn, không trừ thêm)</span><b>' + fmtMoney(r.stockBuy) + '</b></div>' : '') +
@@ -4555,7 +4559,7 @@ function reportText() {
     'Chi phí tiệm: ' + fmtMoney(r.expShop),
     (r.net < 0 ? 'TIỆM LỖ: −' : 'TIỆM LỜI THỰC: ') + fmtMoney(Math.abs(r.net)),
     'Gia đình tiêu: ' + fmtMoney(r.expHome) + ' · Để dành: ' + fmtMoney(r.save),
-    'Đã thu: ' + fmtMoney(r.cash) + ' (tiền mặt ' + fmtMoney(r.byM.cash) + ', chuyển khoản ' + fmtMoney(r.byM.bank) + ') · Khách còn nợ: ' + fmtMoney(r.debt)
+    'Đã thu: ' + fmtMoney(r.cash) + ' (tiền mặt ' + fmtMoney(r.byM.cash) + ', chuyển khoản ' + fmtMoney(r.byM.bank) + (r.byM.kem ? ', thợ Kém thu ' + fmtMoney(r.byM.kem) : '') + ') · Khách còn nợ: ' + fmtMoney(r.debt)
   ];
   if (r.missing.length) L.push('(Còn ' + r.missing.length + ' món chưa nhập giá vốn)');
   return L.join('\n');
@@ -5190,7 +5194,7 @@ function setupBooks() {
    ========================================================= */
 function rangeReport(a, b) {
   const inR = d => d >= a && d <= b;
-  const r = { a, b, n: 0, sales: 0, cost: 0, outLab: 0, vat: 0, debt: 0, debtN: 0, miss: 0, cash: 0, byM: { cash: 0, bank: 0, '': 0 }, paidIn: 0, inM: { cash: 0, bank: 0, '': 0 }, oldPays: [], oldSum: 0, wages: 0, bonus: 0, wageN: 0, expShop: 0, expHome: 0, expN: 0, expVo: 0, voN: 0, expInv: 0, invN: 0, ship: 0, xang: 0, byVo: new Map(), byCat: new Map() };
+  const r = { a, b, n: 0, sales: 0, cost: 0, outLab: 0, vat: 0, debt: 0, debtN: 0, miss: 0, cash: 0, byM: { cash: 0, bank: 0, kem: 0, '': 0 }, paidIn: 0, inM: { cash: 0, bank: 0, kem: 0, '': 0 }, oldPays: [], oldSum: 0, wages: 0, bonus: 0, wageN: 0, expShop: 0, expHome: 0, expN: 0, expVo: 0, voN: 0, expInv: 0, invN: 0, ship: 0, xang: 0, byVo: new Map(), byCat: new Map() };
   state.invoices.forEach(inv => {
     const mine = inR(inv.date);
     payList(inv).forEach(q => {
@@ -5366,6 +5370,7 @@ function renderSumPanel() {
     '<div class="kv tap" data-det="paidin"><span>Đã trả (' + r.n + ' đơn)</span><b class="green">' + fmtMoney(r.paidIn) + '</b></div>' +
     '<div class="kv sub"><span>💵 Tiền mặt</span><b>' + fmtMoney(r.inM.cash) + '</b></div>' +
     '<div class="kv sub"><span>🏦 Chuyển khoản</span><b>' + fmtMoney(r.inM.bank) + '</b></div>' +
+    (r.inM.kem ? '<div class="kv sub"><span>👷 Thợ Kém thu</span><b>' + fmtMoney(r.inM.kem) + '</b></div>' : '') +
     (r.inM[''] ? '<div class="kv sub"><span>chưa ghi cách trả</span><b>' + fmtMoney(r.inM['']) + '</b></div>' : '') +
     '<div class="kv"><span class="wrap">Khách còn nợ (đơn trong kỳ)</span><b class="' + (r.debt ? 'orange' : '') + '">' + fmtMoney(r.debt) + (r.debtN ? ' · ' + r.debtN + ' đơn' : '') + '</b></div>' +
     (r.vat ? '<div class="kv"><span class="wrap">VAT thu hộ (không tính vào doanh thu)</span><b>' + fmtMoney(r.vat) + '</b></div>' : '') + '</div>';
