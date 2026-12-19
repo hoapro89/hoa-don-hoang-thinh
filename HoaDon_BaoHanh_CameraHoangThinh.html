@@ -394,7 +394,7 @@ body.nocost .costrow,body.nocost .cost-only{display:none!important}
 /* v2.0: điện thoại của thợ — chỉ được lập đơn, không thấy giá vốn / tiền lời / sổ sách */
 .wk-only{display:none}
 body.worker .wk-only{display:block}
-body.worker .costrow,body.worker .cost-only,body.worker #btnCostToggle,body.worker #tabbar [data-tab="books"],body.worker .go,body.worker .stat.link .go,body.worker [data-dact="collect"],body.worker #backupBanner,body.worker #hStats,body.worker #tabDot,body.worker .qs{display:none!important}
+body.worker .costrow,body.worker .cost-only,body.worker #btnCostToggle,body.worker #tabbar [data-tab="books"],body.worker #tabbar [data-tab="tonghop"],body.worker .go,body.worker .stat.link .go,body.worker [data-dact="collect"],body.worker #backupBanner,body.worker #hStats,body.worker #tabDot,body.worker .qs{display:none!important}
 body.worker #view-settings>*:not(.vhead):not(.wk-only):not(.ver){display:none!important}
 body.worker #view-settings .vhead .saved{display:none!important}
 .month-h.inbox-h{color:var(--orange)}
@@ -620,6 +620,29 @@ button.tile:active{opacity:.75}
 .loan .row{flex-wrap:wrap;margin-top:10px}
 .loan .row > *{flex:1 1 auto}
 .bigsum b.zero{color:var(--green)}
+
+/* ---------- v2.9: tab TỔNG HỢP (chi theo tuần / tháng / năm) ---------- */
+.tiles2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.thtile{display:block;min-width:0;border:0;text-align:left;background:var(--card);border-radius:14px;padding:11px 12px;box-shadow:var(--shadow);color:var(--text);font:inherit}
+.thtile:active{opacity:.75}
+.thtile small{display:block;font-size:12.5px;font-weight:700;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thtile b{display:block;margin:2px 0 1px;font-size:20px;font-weight:900;white-space:nowrap}
+.thtile i{display:block;font-style:normal;font-size:12px;color:var(--text3)}
+.thtile.zero b{color:var(--text3)}
+.thgrp{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:20px 6px 8px;font-size:13px;font-weight:800;color:var(--text2)}
+.thgrp b{font-size:15px;color:var(--text)}
+.throw{display:block;width:100%;padding:10px 0;border:0;border-top:.5px solid var(--sep);background:none;color:var(--text);font:inherit;text-align:left}
+.throw:first-child{border-top:0;padding-top:0}
+.throw:last-child{padding-bottom:0}
+.throw:active{opacity:.7}
+.throw .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:15.5px}
+.throw .top span{min-width:0}
+.throw .top span small{color:var(--text2);font-size:12.5px;font-weight:600}
+.throw .top b{flex:none;white-space:nowrap}
+.throw .top b small{color:var(--text2);font-size:12px;font-weight:600}
+.throw .bar i{background:var(--orange)}
+.throw.home .bar i{background:var(--text3)}
+.throw.mute{opacity:.55}
 </style>
 </head>
 <body data-tab="create">
@@ -820,6 +843,19 @@ button.tile:active{opacity:.75}
   </div>
 </section>
 
+<!-- ===================== TAB: TỔNG HỢP (v2.9) ===================== -->
+<section class="view" id="view-tonghop" aria-label="Tổng hợp chi">
+  <div class="vhead">
+    <div>
+      <h1>Tổng Hợp</h1>
+      <div class="sub">TIỀN CHI THEO TUẦN · THÁNG · NĂM</div>
+    </div>
+  </div>
+  <div class="mnav"><button type="button" id="thPrev" aria-label="Kỳ trước">‹</button><div class="mt"><b id="thTitle"></b><small id="thSub"></small></div><button type="button" id="thNext" aria-label="Kỳ sau">›</button></div>
+  <div class="bseg"><div class="seg" id="thKind"><button type="button" data-thk="week">Tuần</button><button type="button" data-thk="month" class="on">Tháng</button><button type="button" data-thk="year">Năm</button></div></div>
+  <div id="thBody"></div>
+</section>
+
 <!-- ===================== TAB 4: CÀI ĐẶT ===================== -->
 <section class="view" id="view-settings" aria-label="Cài đặt">
   <div class="vhead">
@@ -1001,6 +1037,10 @@ button.tile:active{opacity:.75}
     <span>Sổ Sách</span>
     <i class="tdot" id="booksDot" hidden></i>
   </button>
+  <button type="button" data-tab="tonghop" aria-label="Tổng Hợp">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"/></svg>
+    <span>Tổng Hợp</span>
+  </button>
   <button type="button" data-tab="settings" aria-label="Cài Đặt">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="6.6" stroke-width="2"/><circle cx="12" cy="12" r="2.6" stroke-width="2"/><path stroke-width="3.2" d="M18.6 12h3M12 18.6v3M5.4 12h-3M12 5.4v-3M16.67 16.67l2.12 2.12M7.33 16.67l-2.12 2.12M7.33 7.33L5.21 5.21M16.67 7.33l2.12-2.12"/></svg>
     <span>Cài Đặt</span>
@@ -1086,7 +1126,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.8';
+const APP_VERSION = '2.9';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -3195,6 +3235,7 @@ function renderHistory() {
   renderHistoryList();
   refreshStockUI();
   if (state.tab === 'books') renderBooks();
+  if (state.tab === 'tonghop') renderTH();
 }
 function renderHistoryList() {
   const q = $('#hSearch').value.trim();
@@ -4421,6 +4462,7 @@ function booksFocused() {
   return !!(ae && isTypingEl(ae) && $('#view-books').contains(ae));
 }
 function renderBooks() {
+  if (state.tab === 'tonghop') renderTH();
   if (!state.bMonth) state.bMonth = ymNow();
   const ym = state.bMonth;
   $('#bMonth').textContent = ymLabel(ym);
@@ -6319,10 +6361,10 @@ function closeSheet(sel) {
   if (i >= 0) openSheets.splice(i, 1);
 }
 function showTab(name, fromTap) {
-  if (['create', 'history', 'books', 'settings'].indexOf(name) < 0) name = 'create';
+  if (['create', 'history', 'books', 'tonghop', 'settings'].indexOf(name) < 0) name = 'create';
   /* v2.1: bật “Khóa luôn cả tab Sổ Sách” → phải gõ mã PIN */
-  if (name === 'books' && state.tab !== 'books' && booksLockOn() && !state.qdOpen) { qdUnlock().then(ok => { if (ok) showTab('books'); }); return; }
-  if (state.tab === 'books' && name !== 'books') qdLock();
+  if ((name === 'books' || name === 'tonghop') && state.tab !== 'books' && state.tab !== 'tonghop' && booksLockOn() && !state.qdOpen) { qdUnlock().then(ok => { if (ok) showTab(name); }); return; }
+  if ((state.tab === 'books' || state.tab === 'tonghop') && name !== 'books' && name !== 'tonghop') qdLock();
   if (state.tab === name) {
     if (fromTap) window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
@@ -6335,11 +6377,160 @@ function showTab(name, fromTap) {
   $$('#tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   if (name === 'history') renderHistory();
   if (name === 'books') renderBooks();
+  if (name === 'tonghop') renderTH();
   if (name === 'settings') renderSettingsInfo();
   hideSnack();
   $$('#view-' + name + ' textarea').forEach(autoGrow);
   window.scrollTo(0, state.scroll[name] || 0);
 }
+/* =========================================================
+   TỔNG HỢP (v2.9) — tiền đã chi theo tuần (CN→T7) / tháng / năm, tự cộng theo từng loại
+   Gồm: chi tiệm (xăng, xã giao, ăn uống…), lương thợ, thuê thợ ngoài, chi gia đình.
+   KHÔNG gồm: khoản riêng 🔒 (đưa vợ, biếu ba mẹ, em út), tiền đầu tư, tiền nhập hàng (đã nằm trong giá vốn).
+   ========================================================= */
+const TH = { k: 'month', ym: '', sat: '', y: '' };
+const TH_HI = ['xang', 'xg', 'an', 'ship']; /* 4 ô nổi bật ở đầu trang */
+function thInit() {
+  if (TH.ym) return;
+  const t = todayStr();
+  TH.ym = ymOf(t); TH.sat = satOf(t); TH.y = t.slice(0, 4);
+}
+function thRange(off) {
+  off = off || 0;
+  if (TH.k === 'week') { const s = addDaysYMD(TH.sat, 7 * off); return [addDaysYMD(s, -6), s]; }
+  if (TH.k === 'month') { const ym = ymShift(TH.ym, off); return [ym + '-01', ym + '-' + pad(daysInMonth(+ym.slice(0, 4), +ym.slice(5)))]; }
+  const y = +TH.y + off;
+  return [y + '-01-01', y + '-12-31'];
+}
+function thCalc(a, b) {
+  const r = { cats: new Map(), shop: 0, home: 0, wage: 0, wageN: 0, out: 0, outN: 0, n: 0 };
+  state.books.expenses.forEach(e => {
+    if (e.d < a || e.d > b || catOff(e.cat)) return;
+    const x = r.cats.get(e.cat) || { a: 0, n: 0 };
+    x.a += e.a; x.n++;
+    r.cats.set(e.cat, x);
+    if (catGrp(e.cat) === 'home') r.home += e.a; else r.shop += e.a;
+    r.n++;
+  });
+  wagesIn(a, b).forEach(w => { r.wage += wageGross(w); r.wageN++; });
+  invsIn(a, b).forEach(i => { if (i.outLabor > 0) { r.out += i.outLabor; r.outN++; } });
+  r.shopAll = r.shop + r.wage + r.out;
+  r.total = r.shopAll + r.home;
+  return r;
+}
+function thRows(r, g) {
+  const rows = [];
+  EXP_CATS.filter(c => c.g === g).forEach(c => { const x = r.cats.get(c.k); if (x) rows.push({ det: 'cat:' + c.k, label: c.t, a: x.a, n: x.n }); });
+  if (g === 'shop') {
+    if (r.wage) rows.push({ det: 'wage', label: '👷 Lương thợ', a: r.wage, n: r.wageN, unit: 'lượt' });
+    if (r.out) rows.push({ det: 'out', label: '🧰 Thuê thợ ngoài', a: r.out, n: r.outN, unit: 'đơn' });
+  }
+  return rows.sort((x, y) => y.a - x.a);
+}
+function thRowHTML(x, total, mx, g) {
+  return '<button type="button" class="throw ' + g + '" data-det="' + esc(x.det) + '"><div class="top"><span>' + esc(x.label) + ' <small>· ' + x.n + ' ' + (x.unit || 'lần') + '</small></span><b>' + fmtMoney(x.a) + ' <small>' + pct(x.a, total) + '%</small></b></div>' +
+    '<div class="bar"><i style="width:' + Math.max(2, Math.round(x.a / Math.max(1, mx) * 100)) + '%"></i></div></button>';
+}
+function thTimeline(a, b, mx0) {
+  const items = [];
+  if (TH.k === 'week') {
+    for (let i = 0; i < 7; i++) { const d = addDaysYMD(a, i); items.push({ go: 'day:' + d, label: DOW_VN[dowOf(d)] + ' ' + shortDM(d), r: thCalc(d, d) }); }
+  } else if (TH.k === 'month') {
+    let sat = satOf(a);
+    while (addDaysYMD(sat, -6) <= b) {
+      const sa = addDaysYMD(sat, -6) < a ? a : addDaysYMD(sat, -6), sb = sat > b ? b : sat;
+      items.push({ go: 'week:' + sat, label: 'Tuần ' + shortDM(sa) + ' – ' + shortDM(sb), r: thCalc(sa, sb) });
+      sat = addDaysYMD(sat, 7);
+    }
+  } else {
+    for (let m = 1; m <= 12; m++) {
+      const ym = TH.y + '-' + pad(m);
+      items.push({ go: 'month:' + ym, label: 'Tháng ' + m, r: thCalc(ym + '-01', ym + '-' + pad(daysInMonth(+TH.y, m))) });
+    }
+  }
+  const mx = Math.max.apply(null, items.map(x => x.r.total).concat([1]));
+  return items.map(x => '<button type="button" class="throw' + (x.r.total ? '' : ' mute') + '" data-go="' + x.go + '"><div class="top"><span>' + esc(x.label) + '</span><b>' + (x.r.total ? fmtMoney(x.r.total) : '—') + '</b></div>' +
+    '<div class="bar"><i style="width:' + (x.r.total ? Math.max(2, Math.round(x.r.total / mx * 100)) : 0) + '%"></i></div></button>').join('');
+}
+function renderTH() {
+  thInit();
+  const rg = thRange(0), a = rg[0], b = rg[1];
+  const r = thCalc(a, b), p = thCalc.apply(null, thRange(-1));
+  const t = todayStr(), cur = t >= a && t <= b;
+  const unit = { week: 'tuần', month: 'tháng', year: 'năm' }[TH.k];
+  $$('#thKind button').forEach(x => x.classList.toggle('on', x.dataset.thk === TH.k));
+  $('#thTitle').textContent = TH.k === 'week' ? 'Tuần ' + shortDM(a) + ' – ' + shortDM(b) : TH.k === 'month' ? ymLabel(TH.ym) : 'Năm ' + TH.y;
+  $('#thSub').textContent = (TH.k === 'week' ? 'CN ' + ymdToDisplay(a) + ' → T7 ' + ymdToDisplay(b) : TH.k === 'month' ? 'từ ngày 1 đến hết tháng' : 'từ 01/01 đến 31/12') + (cur ? ' · ' + unit + ' này' : '');
+  let h = '<div class="netcard neg"><small>TỔNG ĐÃ CHI ' + unit.toUpperCase() + (cur ? ' NÀY' : '') + '</small><b>' + fmtMoney(r.total) + '</b>' +
+    '<span>🏪 Tiệm ' + fmtMoney(r.shopAll) + ' · 🏠 Nhà ' + fmtMoney(r.home) + '</span>' +
+    (p.total ? '<span>' + unit.charAt(0).toUpperCase() + unit.slice(1) + ' trước: ' + fmtMoney(p.total) + ' · ' + (r.total >= p.total ? '▲ chi nhiều hơn ' : '▼ chi ít hơn ') + fmtMoney(Math.abs(r.total - p.total)) + '</span>' : '') + '</div>';
+  h += '<div class="tiles2">' + TH_HI.map(k => {
+    const x = r.cats.get(k), c = EXP_CATS.find(z => z.k === k);
+    return '<button type="button" class="thtile' + (x ? '' : ' zero') + '" data-det="cat:' + k + '"><small>' + esc(c.t) + '</small><b>' + fmtMoney(x ? x.a : 0) + '</b><i>' + (x ? x.n + ' lần' : 'chưa chi') + '</i></button>';
+  }).join('') + '</div>';
+  if (!r.total) {
+    h += emptyHTML('Chưa có khoản chi nào', 'Trong ' + (TH.k === 'week' ? 'tuần này' : TH.k === 'month' ? ymLabel(TH.ym).toLowerCase() : 'năm ' + TH.y) + ' chưa ghi khoản chi nào. Ghi ở Sổ Sách → Chi phí.');
+  } else {
+    const mx = Math.max.apply(null, [].concat(thRows(r, 'shop'), thRows(r, 'home')).map(x => x.a).concat([1]));
+    [['shop', '🏪 Chi của tiệm', r.shopAll], ['home', '🏠 Chi gia đình', r.home]].forEach(g => {
+      const rows = thRows(r, g[0]);
+      if (!rows.length) return;
+      h += '<div class="thgrp"><span>' + g[1] + '</span><b>' + fmtMoney(g[2]) + '</b></div><div class="card">' + rows.map(x => thRowHTML(x, r.total, mx, g[0])).join('') + '</div>';
+    });
+  }
+  h += '<div class="thgrp"><span>' + (TH.k === 'week' ? '📅 Chi từng ngày' : TH.k === 'month' ? '📅 Chi từng tuần' : '📅 Chi từng tháng') + '</span><b></b></div><div class="card">' + thTimeline(a, b) + '</div>';
+  h += '<button type="button" class="btn tinted block" data-thcopy="1" style="margin-top:16px">📋 Chép bảng tổng hợp (gửi Zalo / ghi chú)</button>';
+  h += '<p class="set-note">Bấm vào từng dòng để xem từng khoản chi cụ thể (và sửa / xóa nếu ghi sai). Không gồm khoản riêng 🔒, tiền đầu tư và tiền nhập hàng bán lại (đã nằm trong giá vốn).</p>';
+  $('#thBody').innerHTML = h;
+}
+function thText() {
+  const rg = thRange(0), r = thCalc(rg[0], rg[1]);
+  const L = ['TỔNG HỢP CHI ' + $('#thTitle').textContent.toUpperCase() + ' – ' + str(state.settings.shopName).trim(), 'TỔNG CHI: ' + fmtMoney(r.total) + ' (tiệm ' + fmtMoney(r.shopAll) + ', nhà ' + fmtMoney(r.home) + ')'];
+  [['shop', '— Chi của tiệm'], ['home', '— Chi gia đình']].forEach(g => {
+    const rows = thRows(r, g[0]);
+    if (!rows.length) return;
+    L.push(g[1]);
+    rows.forEach(x => L.push(x.label.replace(/^\S+\s/, '') + ': ' + fmtMoney(x.a) + ' (' + x.n + ' ' + (x.unit || 'lần') + ')'));
+  });
+  return L.join('\n');
+}
+function thMove(off) {
+  if (TH.k === 'week') TH.sat = addDaysYMD(TH.sat, 7 * off);
+  else if (TH.k === 'month') TH.ym = ymShift(TH.ym, off);
+  else TH.y = String(+TH.y + off);
+  renderTH();
+}
+function thSetAnchor(ref) { TH.ym = ymOf(ref); TH.sat = satOf(ref); TH.y = ref.slice(0, 4); }
+function setupTH() {
+  thInit();
+  $('#thPrev').addEventListener('click', () => thMove(-1));
+  $('#thNext').addEventListener('click', () => thMove(1));
+  $('#thKind').addEventListener('click', e => {
+    const bt = e.target.closest('[data-thk]');
+    if (!bt || bt.dataset.thk === TH.k) return;
+    const rg = thRange(0), t = todayStr();
+    thSetAnchor(t >= rg[0] && t <= rg[1] ? t : rg[0]);
+    TH.k = bt.dataset.thk;
+    renderTH();
+  });
+  $('#thBody').addEventListener('click', e => {
+    const rg = thRange(0);
+    const d = e.target.closest('[data-det]');
+    if (d) { showDet(d.dataset.det, rg[0], rg[1]); return; }
+    const g = e.target.closest('[data-go]');
+    if (g) {
+      const i = g.dataset.go.indexOf(':'), kind = g.dataset.go.slice(0, i), v = g.dataset.go.slice(i + 1);
+      if (kind === 'day') { showDet('day', v, v); return; }
+      if (kind === 'week') { TH.k = 'week'; TH.sat = v; }
+      else { TH.k = 'month'; TH.ym = v; }
+      renderTH();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (e.target.closest('[data-thcopy]')) { copyText(thText()); toast('✓ Đã chép bảng tổng hợp — dán vào Zalo / Ghi chú', 2600); }
+  });
+}
+
 function setupTabs() {
   $('#tabbar').addEventListener('click', e => {
     const b = e.target.closest('button[data-tab]');
@@ -6385,7 +6576,7 @@ function setupKeyboard() {
 function onResume() {
   if (refreshDateIfStale()) { $('#fDate').value = state.form.date; saveDraft(); }
   renderIdAndBanner();
-  if (state.tab === 'history' || state.tab === 'books') renderHistory(); else renderBackupBanner();
+  if (state.tab === 'history' || state.tab === 'books' || state.tab === 'tonghop') renderHistory(); else renderBackupBanner();
 }
 function makeAppIcon() {
   try {
@@ -7132,6 +7323,7 @@ function init() {
   setupSheets();
   setupCrop();
   setupBooks();
+  setupTH();
   setupMoney(); /* v2.1 */
   setupOffline(); /* v2.4: mở app khi mất mạng */
   applyCostVis();
