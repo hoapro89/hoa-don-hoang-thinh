@@ -652,6 +652,7 @@ button.tile:active{opacity:.75}
 .throw .bar i{background:var(--orange)}
 .throw.home .bar i{background:var(--text3)}
 .throw.mute{opacity:.55}
+.throw.vo .bar i,.throw.inv .bar i{background:var(--brand)}
 </style>
 </head>
 <body data-tab="create">
@@ -1135,7 +1136,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.11';
+const APP_VERSION = '2.13';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -6440,10 +6441,10 @@ function showTab(name, fromTap) {
 /* =========================================================
    TỔNG HỢP (v2.9) — tiền đã chi theo tuần (CN→T7) / tháng / năm, tự cộng theo từng loại
    Gồm: chi tiệm (xăng, xã giao, ăn uống…), lương thợ, thuê thợ ngoài, chi gia đình.
-   KHÔNG gồm: khoản riêng 🔒 (đưa vợ, biếu ba mẹ, em út), tiền đầu tư, tiền nhập hàng (đã nằm trong giá vốn).
+   v2.12: GỒM CẢ đưa vợ, biếu ba mẹ, em út và tiền đầu tư; thêm TỔNG THU (tiền bán hàng). Không gồm tiền nhập hàng (đã nằm trong giá vốn).
    ========================================================= */
 const TH = { k: 'month', ym: '', sat: '', y: '' };
-const TH_HI = ['xang', 'xg', 'an', 'ship']; /* 4 ô nổi bật ở đầu trang */
+const TH_HI = ['vo', 'dautu', 'xang', 'xg', 'an', 'ship']; /* 6 ô nổi bật ở đầu trang */
 function thInit() {
   if (TH.ym) return;
   const t = todayStr();
@@ -6457,19 +6458,21 @@ function thRange(off) {
   return [y + '-01-01', y + '-12-31'];
 }
 function thCalc(a, b) {
-  const r = { cats: new Map(), shop: 0, home: 0, wage: 0, wageN: 0, out: 0, outN: 0, n: 0 };
+  const r = { cats: new Map(), shop: 0, home: 0, wage: 0, wageN: 0, out: 0, outN: 0, n: 0, inv: 0, vo: 0, sales: 0, nInv: 0, cost: 0, miss: 0, debt: 0 };
   state.books.expenses.forEach(e => {
-    if (e.d < a || e.d > b || catOff(e.cat)) return;
+    if (e.d < a || e.d > b) return;
     const x = r.cats.get(e.cat) || { a: 0, n: 0 };
     x.a += e.a; x.n++;
     r.cats.set(e.cat, x);
-    if (catGrp(e.cat) === 'home') r.home += e.a; else r.shop += e.a;
+    r[catGrp(e.cat)] += e.a;
     r.n++;
   });
   wagesIn(a, b).forEach(w => { r.wage += wageGross(w); r.wageN++; });
-  invsIn(a, b).forEach(i => { if (i.outLabor > 0) { r.out += i.outLabor; r.outN++; } });
+  invsIn(a, b).forEach(i => { r.sales += invSales(i); r.nInv++; r.cost += invCost(i); r.miss += invMissingCost(i); r.debt += debtOf(i); if (i.outLabor > 0) { r.out += i.outLabor; r.outN++; } });
   r.shopAll = r.shop + r.wage + r.out;
-  r.total = r.shopAll + r.home;
+  r.total = r.shopAll + r.home + r.inv + r.vo;
+  r.loi = r.sales - r.cost - r.shopAll - r.home; /* v2.13: lời làm ăn (chưa trừ vợ, đầu tư) */
+  r.left = r.loi - r.vo - r.inv;                 /* còn lại sau tất cả */
   return r;
 }
 function thRows(r, g) {
@@ -6515,9 +6518,17 @@ function renderTH() {
   $$('#thKind button').forEach(x => x.classList.toggle('on', x.dataset.thk === TH.k));
   $('#thTitle').textContent = TH.k === 'week' ? 'Tuần ' + shortDM(a) + ' – ' + shortDM(b) : TH.k === 'month' ? ymLabel(TH.ym) : 'Năm ' + TH.y;
   $('#thSub').textContent = (TH.k === 'week' ? 'CN ' + ymdToDisplay(a) + ' → T7 ' + ymdToDisplay(b) : TH.k === 'month' ? 'từ ngày 1 đến hết tháng' : 'từ 01/01 đến 31/12') + (cur ? ' · ' + unit + ' này' : '');
-  let h = '<div class="netcard neg"><small>TỔNG ĐÃ CHI ' + unit.toUpperCase() + (cur ? ' NÀY' : '') + '</small><b>' + fmtMoney(r.total) + '</b>' +
+  let h = '<button type="button" class="netcard" data-det="sales" style="display:block;width:100%;border:0;font:inherit;color:inherit"><small>TỔNG THU ' + unit.toUpperCase() + (cur ? ' NÀY' : '') + '</small><b>' + fmtMoney(r.sales) + '</b><span>' + r.nInv + ' đơn bán hàng · bấm để xem</span></button>' +
+    '<div class="netcard neg"><small>TỔNG ĐÃ CHI ' + unit.toUpperCase() + (cur ? ' NÀY' : '') + '</small><b>' + fmtMoney(r.total) + '</b>' +
     '<span>🏪 Tiệm ' + fmtMoney(r.shopAll) + ' · 🏠 Nhà ' + fmtMoney(r.home) + '</span>' +
+    '<span>💝 Vợ, ba mẹ, em út ' + fmtMoney(r.vo) + ' · 📈 Đầu tư ' + fmtMoney(r.inv) + '</span>' +
     (p.total ? '<span>' + unit.charAt(0).toUpperCase() + unit.slice(1) + ' trước: ' + fmtMoney(p.total) + ' · ' + (r.total >= p.total ? '▲ chi nhiều hơn ' : '▼ chi ít hơn ') + fmtMoney(Math.abs(r.total - p.total)) + '</span>' : '') + '</div>';
+  const kv = (l, v, c) => '<div class="kv' + (c ? ' res' : '') + '"><span class="wrap">' + l + '</span><b class="' + (c ? (v < 0 ? 'red' : 'green') : '') + '">' + (c ? sMoney(v) : fmtMoney(v)) + '</b></div>';
+  h += '<div class="netcard' + (r.left < 0 ? ' neg' : '') + '"><small>' + (r.left < 0 ? 'THIẾU (ÂM) ' : 'CÒN DƯ ') + unit.toUpperCase() + (cur ? ' NÀY' : '') + '</small><b>' + sMoney(r.left) + '</b><span>sau khi trừ hết, cả tiền đưa vợ và đầu tư</span></div>' +
+    '<div class="card" style="margin-top:10px">' + kv('Tổng thu', r.sales) + kv('− Vốn hàng đã bán', r.cost) + kv('− Chi tiêu tiệm + nhà', r.shopAll + r.home) +
+    kv(r.loi < 0 ? '= LỖ làm ăn' : '= LỜI làm ăn', r.loi, 1) + kv('− Đưa vợ, ba mẹ, em út', r.vo) + kv('− Đầu tư', r.inv) + kv(r.left < 0 ? '= THIẾU' : '= CÒN DƯ', r.left, 1) + '</div>' +
+    (r.miss ? '<p class="set-note">⚠️ ' + r.miss + ' món chưa nhập giá vốn nên số lời đang cao hơn thực tế.</p>' : '') +
+    (r.debt ? '<p class="set-note">Trong tổng thu có ' + fmtMoney(r.debt) + ' khách còn nợ, chưa về túi.</p>' : '');
   h += '<div class="tiles2">' + TH_HI.map(k => {
     const x = r.cats.get(k), c = EXP_CATS.find(z => z.k === k);
     return '<button type="button" class="thtile' + (x ? '' : ' zero') + '" data-det="cat:' + k + '"><small>' + esc(c.t) + '</small><b>' + fmtMoney(x ? x.a : 0) + '</b><i>' + (x ? x.n + ' lần' : 'chưa chi') + '</i></button>';
@@ -6525,8 +6536,8 @@ function renderTH() {
   if (!r.total) {
     h += emptyHTML('Chưa có khoản chi nào', 'Trong ' + (TH.k === 'week' ? 'tuần này' : TH.k === 'month' ? ymLabel(TH.ym).toLowerCase() : 'năm ' + TH.y) + ' chưa ghi khoản chi nào. Ghi ở Sổ Sách → Chi phí.');
   } else {
-    const mx = Math.max.apply(null, [].concat(thRows(r, 'shop'), thRows(r, 'home')).map(x => x.a).concat([1]));
-    [['shop', '🏪 Chi của tiệm', r.shopAll], ['home', '🏠 Chi gia đình', r.home]].forEach(g => {
+    const mx = Math.max.apply(null, [].concat(thRows(r, 'shop'), thRows(r, 'home'), thRows(r, 'inv'), thRows(r, 'vo')).map(x => x.a).concat([1]));
+    [['shop', '🏪 Chi của tiệm', r.shopAll], ['home', '🏠 Chi gia đình', r.home], ['vo', '💝 Đưa vợ, ba mẹ, em út', r.vo], ['inv', '📈 Đầu tư', r.inv]].forEach(g => {
       const rows = thRows(r, g[0]);
       if (!rows.length) return;
       h += '<div class="thgrp"><span>' + g[1] + '</span><b>' + fmtMoney(g[2]) + '</b></div><div class="card">' + rows.map(x => thRowHTML(x, r.total, mx, g[0])).join('') + '</div>';
@@ -6534,13 +6545,13 @@ function renderTH() {
   }
   h += '<div class="thgrp"><span>' + (TH.k === 'week' ? '📅 Chi từng ngày' : TH.k === 'month' ? '📅 Chi từng tuần' : '📅 Chi từng tháng') + '</span><b></b></div><div class="card">' + thTimeline(a, b) + '</div>';
   h += '<button type="button" class="btn tinted block" data-thcopy="1" style="margin-top:16px">📋 Chép bảng tổng hợp (gửi Zalo / ghi chú)</button>';
-  h += '<p class="set-note">Bấm vào từng dòng để xem từng khoản chi cụ thể (và sửa / xóa nếu ghi sai). Không gồm khoản riêng 🔒, tiền đầu tư và tiền nhập hàng bán lại (đã nằm trong giá vốn).</p>';
+  h += '<p class="set-note">Bấm vào từng dòng để xem từng khoản chi cụ thể (và sửa / xóa nếu ghi sai). Tổng chi gồm cả tiền đưa vợ và đầu tư; không gồm tiền nhập hàng bán lại (đã nằm trong giá vốn). Tổng thu tính cả đơn khách còn nợ.</p>';
   $('#thBody').innerHTML = h;
 }
 function thText() {
   const rg = thRange(0), r = thCalc(rg[0], rg[1]);
-  const L = ['TỔNG HỢP CHI ' + $('#thTitle').textContent.toUpperCase() + ' – ' + str(state.settings.shopName).trim(), 'TỔNG CHI: ' + fmtMoney(r.total) + ' (tiệm ' + fmtMoney(r.shopAll) + ', nhà ' + fmtMoney(r.home) + ')'];
-  [['shop', '— Chi của tiệm'], ['home', '— Chi gia đình']].forEach(g => {
+  const L = ['TỔNG HỢP CHI ' + $('#thTitle').textContent.toUpperCase() + ' – ' + str(state.settings.shopName).trim(), 'TỔNG THU: ' + fmtMoney(r.sales), 'VỐN HÀNG: ' + fmtMoney(r.cost), (r.loi < 0 ? 'LỖ LÀM ĂN: ' : 'LỜI LÀM ĂN: ') + sMoney(r.loi), (r.left < 0 ? 'THIẾU: ' : 'CÒN DƯ: ') + sMoney(r.left), 'TỔNG CHI: ' + fmtMoney(r.total) + ' (tiệm ' + fmtMoney(r.shopAll) + ', nhà ' + fmtMoney(r.home) + ', vợ/ba mẹ/em út ' + fmtMoney(r.vo) + ', đầu tư ' + fmtMoney(r.inv) + ')'];
+  [['shop', '— Chi của tiệm'], ['home', '— Chi gia đình'], ['vo', '— Đưa vợ, ba mẹ, em út'], ['inv', '— Đầu tư']].forEach(g => {
     const rows = thRows(r, g[0]);
     if (!rows.length) return;
     L.push(g[1]);
