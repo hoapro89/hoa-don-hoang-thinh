@@ -838,8 +838,8 @@ button.tile:active{opacity:.75}
       <button type="button" class="btn primary block" id="xAdd">＋ Ghi khoản chi</button>
     </div>
     <p class="set-note"><b>Chi tiệm</b>: ăn uống đi làm, xã giao, xăng, tiền lấy hàng… (trừ vào lời tiệm). <b>Chi nhà</b>: tiền <b>anh tự chi</b> mua đồ cho vợ, cho nhà. <b>Đầu tư</b> và <b>🔒 Riêng</b> (đưa vợ, biếu ba mẹ, cho em út): không tính là chi, chỉ trừ khi tính Tiết kiệm; khoản Riêng phải gõ mã PIN mới xem được. Không ghi tiền <b>nhập hàng để bán lại</b> vào đây (đã tính qua giá vốn từng món / mục Kho).</p>
-    <div id="xSum"></div>
     <div id="xList"></div>
+    <div id="xSum"></div>
   </div>
 
   <div id="bStock" hidden>
@@ -1135,7 +1135,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.10';
+const APP_VERSION = '2.11';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -4868,7 +4868,7 @@ function renderExpPanel() {
     xd.value = state.bMonth === ymNow() ? todayStr() : (state.bMonth < ymNow() ? state.bMonth + '-' + pad(daysInMonth(+state.bMonth.slice(0, 4), +state.bMonth.slice(5))) : state.bMonth + '-01');
   }
   const ym = state.bMonth;
-  const list = state.books.expenses.filter(e => ymOf(e.d) === ym).sort((a, b) => b.d.localeCompare(a.d) || b.u.localeCompare(a.u));
+  const list = state.books.expenses.filter(e => ymOf(e.d) === ym).sort((a, b) => a.d.localeCompare(b.d) || a.u.localeCompare(b.u));
   const hid = e => catLocked(e.cat) && !state.qdOpen; /* v2.5: khoản riêng chưa mở khóa → che số */
   const sum = list.reduce((a, e) => a + e.a, 0);
   const cats = new Map();
@@ -4890,7 +4890,7 @@ function renderExpPanel() {
       if (cur) h += '</div>';
       cur = e.d;
       const dsum = list.filter(x => x.d === cur && !hid(x)).reduce((a, x) => a + x.a, 0);
-      h += '<div class="month-h"><span>' + DOW_VN[dowOf(cur)] + ', ' + ymdToDisplay(cur) + '</span><span>' + fmtMoney(dsum) + '</span></div><div class="hlist">';
+      h += '<div class="month-h"><span>' + thuVN(cur) + ', ' + ymdToDisplay(cur) + '</span><span>' + fmtMoney(dsum) + '</span></div><div class="hlist">';
     }
     if (hid(e)) { h += '<button type="button" class="hrow" data-x="' + esc(e.id) + '"><div class="m"><div class="n">🔒 Khoản riêng</div><div class="s">Gõ mã PIN để xem</div></div><div class="r"><div class="t">•••••</div></div></button>'; return; }
     h += '<button type="button" class="hrow" data-x="' + esc(e.id) + '"><div class="m"><div class="n">' + esc(catLabel(e.cat)) + (catGrp(e.cat) === 'home' ? ' <small style="color:var(--text2);font-weight:600">· nhà</small>' : catOff(e.cat) ? ' <small style="color:var(--text2);font-weight:600">· không tính vào chi</small>' : '') + '</div>' + (e.note ? '<div class="s">' + esc(e.note) + '</div>' : '') + '</div><div class="r"><div class="t">' + fmtMoney(e.a) + '</div></div></button>';
@@ -5319,6 +5319,7 @@ function rangeReport(a, b) {
   r.gross = r.sales - r.cost;                            /* lãi bán hàng (sau vốn hàng) */
   r.shop = r.gross - r.outLab - r.wages - r.expShop;     /* lời của tiệm = “Tiệm lời thực” ở tab Lời lỗ */
   r.chi = r.outLab + r.wages + r.expShop + r.expHome;    /* CHI: lương thợ, thợ ngoài, chi tiệm, chi gia đình */
+  r.all = r.chi + r.expVo + r.expInv;                    /* v2.11: TỔNG CHI gồm cả khoản riêng + đầu tư */
   r.left = r.gross - r.chi;                              /* LỜI = doanh thu − vốn hàng − chi */
   r.qd = r.left - r.expVo - r.expInv;                    /* TIẾT KIỆM = lời − khoản riêng (vợ, ba mẹ, em út) − đầu tư */
   r.empty = !r.n && !r.wageN && !r.expN && !r.voN && !r.invN;
@@ -5412,10 +5413,10 @@ function renderSumPanel() {
   if (!pv.empty) { const df = r.left - pv.left; cmp = RP_PREV[p.k][0].toUpperCase() + RP_PREV[p.k].slice(1) + ' lời ' + sMoney(pv.left) + ' · ' + (df >= 0 ? '▲ hơn ' : '▼ kém ') + fmtMoney(Math.abs(df)); }
   h += '<div class="netcard' + (neg ? ' neg' : '') + '"><small>' + (neg ? 'LỖ ' : 'LỜI ') + esc(L.n) + '</small><b>' + sMoney(r.left) + '</b>' + (cmp ? '<span>' + esc(cmp) + '</span>' : '') + '</div>';
   h += '<div class="tiles t2">' +
-    '<button type="button" class="tile det" data-det="sales"><small>💰 Làm được (doanh thu)</small><b>' + fmtMoney(r.sales) + '</b><i>' + r.n + ' đơn · xem ›</i></button>' +
+    '<button type="button" class="tile det" data-det="sales"><small>💰 Tổng thu (bán hàng)</small><b>' + fmtMoney(r.sales) + '</b><i>' + r.n + ' đơn · xem ›</i></button>' +
     '<button type="button" class="tile det" data-det="cost"><small>📦 Vốn hàng đã bán</small><b>' + fmtMoney(r.cost) + '</b><i>từng món · xem ›</i></button>' +
-    '<button type="button" class="tile det" data-det="chi"><small>💸 Chi</small><b class="orange">' + fmtMoney(r.chi) + '</b><i>từng khoản · xem ›</i></button>' +
-    '<button type="button" class="tile det" data-det="left"><small>✅ Lời</small><b class="' + (neg ? 'red' : 'green') + '">' + sMoney(r.left) + '</b><i>lời từng đơn · xem ›</i></button></div>' +
+    '<button type="button" class="tile det" data-det="all"><small>💸 Tổng chi (cả vợ, đầu tư)</small><b class="orange">' + fmtMoney(r.all) + '</b><i>theo ngày · xem ›</i></button>' +
+    '<button type="button" class="tile det" data-det="left"><small>✅ Lời</small><b class="' + (neg ? 'red' : 'green') + '">' + sMoney(r.left) + '</b><i>chưa trừ vợ, đầu tư · xem ›</i></button></div>' +
     '<p class="tap-hint">👆 Bấm vào ô hoặc dòng bất kỳ để xem chi tiết</p>';
   if (r.miss) h += '<div class="banner warn"><span>⚠️ <b>' + r.miss + ' món</b> chưa nhập giá vốn → lời đang tính <b>cao hơn thực tế</b>. Nhập ở tab <b>Lời lỗ</b> (theo tháng).</span></div>';
   h += '<div class="sec">Bảng tính ' + esc(L.n) + '</div><div class="card">' +
@@ -5434,18 +5435,22 @@ function renderSumPanel() {
   if (r.wages) rows.push(['👷 Lương thợ', r.wages, 'shop', 'wage']);
   if (r.outLab) rows.push(['🧰 Thuê thợ ngoài', r.outLab, 'shop', 'out']);
   Array.from(r.byCat.entries()).forEach(c => rows.push([catLabel(c[0]), c[1], catGrp(c[0]), 'cat:' + c[0]]));
+  if (r.expInv) rows.push([catLabel('dautu'), r.expInv, 'inv', 'cat:dautu']);
+  r.byVo.forEach((v, k) => rows.push([catLabel(k), v, 'vo', 'cat:' + k]));
   if (rows.length) {
-    rows.sort((a, b) => (a[2] === b[2] ? b[1] - a[1] : a[2] === 'shop' ? -1 : 1));
+    const ord = { shop: 0, home: 1, inv: 2, vo: 3 };
+    rows.sort((a, b) => ord[a[2]] - ord[b[2]] || b[1] - a[1]);
     const mx = Math.max.apply(null, rows.map(x => x[1]).concat([1]));
-    h += '<div class="sec"><span>Chi vào đâu</span><small>🏪 tiệm ' + fmtShort(r.outLab + r.wages + r.expShop) + ' · 🏠 nhà ' + fmtShort(r.expHome) + '</small></div><div class="card">' + rows.map(x =>
-      '<button type="button" class="brow tap" data-det="' + x[3] + '"><div class="top"><span>' + esc(x[0]) + '</span><b>' + fmtMoney(x[1]) + ' ›</b></div><div class="bar"><i style="width:' + Math.max(2, Math.round(x[1] / mx * 100)) + '%;background:' + (x[2] === 'home' ? 'var(--text3)' : 'var(--orange)') + '"></i></div></button>').join('') + '</div>';
+    h += '<div class="sec"><span>Chi vào đâu</span><small>🏪 tiệm ' + fmtShort(r.outLab + r.wages + r.expShop) + ' · 🏠 nhà ' + fmtShort(r.expHome) + (r.expVo ? ' · 💝 riêng ' + fmtShort(r.expVo) : '') + (r.expInv ? ' · 📈 đầu tư ' + fmtShort(r.expInv) : '') + '</small></div><div class="card">' + rows.map(x =>
+      '<button type="button" class="brow tap" data-det="' + x[3] + '"><div class="top"><span>' + esc(x[0]) + '</span><b>' + fmtMoney(x[1]) + ' ›</b></div><div class="bar"><i style="width:' + Math.max(2, Math.round(x[1] / mx * 100)) + '%;background:' + (x[2] === 'shop' ? 'var(--orange)' : x[2] === 'home' ? 'var(--text3)' : 'var(--brand)') + '"></i></div></button>').join('') +
+      '<div class="kv res tap" data-det="all"><span>Tổng chi</span><b class="orange">' + fmtMoney(r.all) + '</b></div></div>';
   }
   /* từng ngày / tuần / tháng */
   const parts = rpParts(p.k, p.d).map(x => Object.assign(x, { r: rangeReport(x.a, x.b) }));
   h += '<div class="sec"><span>' + (p.k === 'week' ? 'Từng ngày' : p.k === 'month' ? 'Từng tuần' : 'Từng tháng') + '</span><small>' + (p.k === 'week' ? 'bấm ngày để xem · lương tính vào T7' : 'bấm để xem chi tiết') + '</small></div><div class="card ptab">' +
-    '<div class="pr ph"><span></span><span>Làm được</span><span>Chi</span><span>Lời</span><span>Lấy hàng</span><span>Xăng</span></div>' + parts.map(x => {
+    '<div class="pr ph"><span></span><span>Thu</span><span>Tổng chi</span><span>Lời</span><span>Lấy hàng</span><span>Xăng</span></div>' + parts.map(x => {
       const em = x.r.empty, tg = x.go || !em, tag = x.go ? 'button type="button" data-rgo="' + x.go + '"' : !em ? 'button type="button" data-det="day" data-da="' + x.a + '"' : 'div';
-      return '<' + tag + ' class="pr' + (em ? ' em' : '') + (x.a <= t && x.b >= t ? ' cur' : '') + '"><span>' + esc(x.t) + '</span><span>' + (em ? '–' : fmtShort(x.r.sales)) + '</span><span>' + (em ? '–' : fmtShort(x.r.chi)) + '</span><b class="' + (x.r.left < 0 ? 'red' : 'green') + '">' + (em ? '–' : fmtShort(x.r.left)) + '</b><span class="ship">' + (em || !x.r.ship ? '–' : fmtShort(x.r.ship)) + '</span><span class="xg">' + (em || !x.r.xang ? '–' : fmtShort(x.r.xang)) + '</span></' + (tg ? 'button' : 'div') + '>';
+      return '<' + tag + ' class="pr' + (em ? ' em' : '') + (x.a <= t && x.b >= t ? ' cur' : '') + '"><span>' + esc(x.t) + '</span><span>' + (em ? '–' : fmtShort(x.r.sales)) + '</span><span>' + (em ? '–' : fmtShort(x.r.all)) + '</span><b class="' + (x.r.left < 0 ? 'red' : 'green') + '">' + (em ? '–' : fmtShort(x.r.left)) + '</b><span class="ship">' + (em || !x.r.ship ? '–' : fmtShort(x.r.ship)) + '</span><span class="xg">' + (em || !x.r.xang ? '–' : fmtShort(x.r.xang)) + '</span></' + (tg ? 'button' : 'div') + '>';
     }).join('') + '</div>';
   /* v2.7: tổng tiền lấy hàng. Tuần làm việc = Thứ 2 → Thứ 7 (Chủ nhật nằm ngoài, hiện riêng nếu có) */
   if (p.k === 'week') {
@@ -5470,7 +5475,7 @@ function renderSumPanel() {
   if (r.oldSum) h += '<div class="card oldpay tap" data-det="oldpay" style="margin-top:10px"><div class="kv" style="border:0;padding:0"><span class="wrap">📥 Thu nợ của đơn kỳ trước <small>(không tính vào ' + esc(L.n) + ')</small></span><b>' + fmtMoney(r.oldSum) + ' ›</b></div></div>';
   h += '<div class="row" style="margin-top:16px"><button type="button" class="btn tinted" data-sact="exp">＋ Ghi khoản chi</button><button type="button" class="btn tinted" data-sact="copy">📋 Chép báo cáo</button></div>' +
     '<button type="button" class="btn tinted block" data-sact="xlsx" style="margin-top:10px">📊 Xuất Excel cả năm ' + p.d.slice(0, 4) + '</button>' +
-    '<p class="set-note"><b>Vốn hàng</b> lấy từ giá vốn đã điền ở từng món → <b>không ghi tiền nhập hàng</b> vào Chi phí nữa (sẽ bị trừ 2 lần). <b>Chi</b> = lương thợ + thuê thợ ngoài + chi tiệm (ăn uống, xăng…) + chi gia đình (chợ, biếu cha mẹ…). Tiền đưa vợ không nằm ở đây — xem ở <b>Tiết kiệm</b>.</p>';
+    '<p class="set-note"><b>Vốn hàng</b> lấy từ giá vốn đã điền ở từng món → <b>không ghi tiền nhập hàng</b> vào Chi phí nữa (sẽ bị trừ 2 lần). <b>Chi</b> = lương thợ + thuê thợ ngoài + chi tiệm (ăn uống, xăng…) + chi gia đình (chợ, biếu cha mẹ…). <b>Tổng chi</b> gồm thêm tiền đưa vợ, biếu ba mẹ, cho em út và đầu tư; số <b>Lời</b> chưa trừ các khoản này.</p>';
   $('#bSum').innerHTML = h;
 }
 function rpText() {
@@ -5866,20 +5871,22 @@ function wageRowsHTML(list) {
 function outRowsHTML(list) {
   return list.map(inv => detRow(dayLbl(inv.date) + ' · ' + (inv.customer.name || 'Khách lẻ'), 'Thuê thợ ngoài' + (inv.outNote ? ': ' + inv.outNote : ''), fmtMoney(inv.outLabor), 'data-id="' + esc(inv.id) + '"')).join('');
 }
-/* phần “Chi”: lương, thợ ngoài, chi tiệm theo loại, chi nhà theo loại */
+function thuVN(d) { const w = dowOf(d); return w ? 'Thứ ' + (w + 1) : 'Chủ nhật'; }
+/* v2.11: các khoản chi xếp theo NGÀY (không gom theo mục). only = '' | shop | home | wage | out | all (thêm đầu tư + khoản riêng) */
 function chiHTML(a, b, only) {
-  let h = '';
-  const ws = wagesIn(a, b), outs = invsIn(a, b).filter(i => i.outLabor > 0);
-  if ((!only || only === 'shop' || only === 'wage') && ws.length) h += detGrp('👷 Lương thợ', fmtMoney(ws.reduce((s, w) => s + wageGross(w), 0))) + wageRowsHTML(ws);
-  if ((!only || only === 'shop' || only === 'out') && outs.length) h += detGrp('🧰 Thuê thợ ngoài', fmtMoney(outs.reduce((s, i) => s + i.outLabor, 0))) + outRowsHTML(outs);
-  ['shop', 'home'].forEach(g => {
-    if (only && only !== g) return;
-    EXP_CATS.filter(c => c.g === g).forEach(c => {
-      const es = expsIn(a, b, 'cat').filter(e => e.cat === c.k);
-      if (es.length) h += detGrp(c.t, fmtMoney(es.reduce((s, e) => s + e.a, 0))) + expRowsHTML(es);
-    });
+  const rows = [], all = only === 'all', f = all ? '' : only;
+  if (!f || f === 'shop' || f === 'wage') wagesIn(a, b).forEach(w => rows.push({ d: w.sat, v: wageGross(w), h: detRow('👷 Lương ' + workerName(w), fmtDays(w.days) + ' công × ' + fmtShort(w.rate) + (w.bonus ? ' + bồi dưỡng ' + fmtShort(w.bonus) : ''), fmtMoney(wageGross(w)), 'data-wsat="' + esc(w.sat) + '"') }));
+  if (!f || f === 'shop' || f === 'out') invsIn(a, b).filter(i => i.outLabor > 0).forEach(i => rows.push({ d: i.date, v: i.outLabor, h: detRow('🧰 Thuê thợ ngoài', (i.customer.name || 'Khách lẻ') + (i.outNote ? ' · ' + i.outNote : ''), fmtMoney(i.outLabor), 'data-id="' + esc(i.id) + '"') }));
+  expsIn(a, b, 'cat').forEach(e => {
+    const g = catGrp(e.cat);
+    if (f ? g !== f : !all && catOff(e.cat)) return;
+    rows.push({ d: e.d, v: e.a, h: detRow(catLabel(e.cat), e.note || '', fmtMoney(e.a), 'data-x="' + esc(e.id) + '"') });
   });
-  return h;
+  rows.sort((x, y) => x.d.localeCompare(y.d));
+  return Array.from(new Set(rows.map(x => x.d))).map(d => {
+    const ds = rows.filter(x => x.d === d);
+    return detGrp(thuVN(d) + ' ' + shortDM(d), fmtMoney(ds.reduce((s, x) => s + x.v, 0))) + ds.map(x => x.h).join('');
+  }).join('');
 }
 function showDet(kind, a, b) {
   const r = rangeReport(a, b);
@@ -5900,10 +5907,10 @@ function showDet(kind, a, b) {
     });
     h = h ? h + detTotal('Tổng vốn hàng', fmtMoney(r.cost)) : '<p class="dnote">Không có hàng bán ra.</p>';
     if (r.miss) h += '<p class="dnote">⚠️ ' + r.miss + ' món chưa nhập giá vốn — bấm vào món để nhập.</p>';
-  } else if (kind === 'chi' || kind === 'shop' || kind === 'home' || kind === 'wage' || kind === 'out') {
-    title = { chi: '💸 Chi', shop: '🏪 Chi của tiệm (gồm lương)', home: '🏠 Chi gia đình', wage: '👷 Lương thợ', out: '🧰 Thuê thợ ngoài' }[kind] + ' · ' + per;
+  } else if (kind === 'all' || kind === 'chi' || kind === 'shop' || kind === 'home' || kind === 'wage' || kind === 'out') {
+    title = { all: '💸 Tổng chi', chi: '💸 Chi', shop: '🏪 Chi của tiệm (gồm lương)', home: '🏠 Chi gia đình', wage: '👷 Lương thợ', out: '🧰 Thuê thợ ngoài' }[kind] + ' · ' + per;
     h = chiHTML(a, b, kind === 'chi' ? '' : kind);
-    const tot = { chi: r.chi, shop: r.wages + r.outLab + r.expShop, home: r.expHome, wage: r.wages, out: r.outLab }[kind];
+    const tot = { all: r.all, chi: r.chi, shop: r.wages + r.outLab + r.expShop, home: r.expHome, wage: r.wages, out: r.outLab }[kind];
     h = h ? h + detTotal('Tổng', fmtMoney(tot)) : '<p class="dnote">Không có khoản chi nào.</p>';
   } else if (kind.indexOf('cat:') === 0) {
     const k = kind.slice(4), es = expsIn(a, b, 'cat').filter(e => e.cat === k);
@@ -5924,12 +5931,8 @@ function showDet(kind, a, b) {
   } else if (kind === 'day') {
     title = '📅 ' + dayLbl(a) + '/' + a.slice(0, 4);
     if (invs.length) h += detGrp('💰 Làm được · ' + invs.length + ' đơn', fmtMoney(r.sales)) + invRowsHTML(invs, inv => fmtMoney(invSales(inv)), inv => itemsTxt(inv) + ' · vốn ' + fmtShort(invCost(inv)));
-    const ch = chiHTML(a, b, '');
-    if (ch) h += '<div class="dsep">💸 Chi ' + fmtMoney(r.chi) + '</div>' + ch;
-    const ivs = expsIn(a, b, 'inv');
-    if (ivs.length) h += detGrp('📈 Đầu tư (không tính vào chi)', fmtMoney(r.expInv)) + expRowsHTML(ivs);
-    const vos = expsIn(a, b, 'vo');
-    if (vos.length && state.qdOpen) h += detGrp('🔒 Khoản riêng', fmtMoney(r.expVo)) + expRowsHTML(vos);
+    const ch = chiHTML(a, b, 'all');
+    if (ch) h += '<div class="dsep">💸 Tổng chi ' + fmtMoney(r.all) + '</div>' + ch;
     h = h ? h + detTotal(r.left < 0 ? 'LỖ ngày này' : 'LỜI ngày này', sMoney(r.left), r.left < 0 ? 'red' : 'green') : '<p class="dnote">Ngày này chưa có đơn hay khoản chi nào.</p>';
   } else if (kind === 'paidin') {
     title = '💵 Khách trả cho đơn ' + per;
