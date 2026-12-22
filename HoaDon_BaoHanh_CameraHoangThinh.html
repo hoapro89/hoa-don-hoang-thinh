@@ -742,6 +742,7 @@ button.tile:active{opacity:.75}
       <div class="seg seg-tall" id="payMeth" style="margin-top:8px"><button type="button" data-m="cash">💵 Tiền mặt</button><button type="button" data-m="bank">🏦 Chuyển khoản</button><button type="button" data-m="kem">👷 Thợ Kém thu</button></div>
       <div id="payDebt" hidden>
         <label class="field"><span>Khách trả trước (đ) – để trống nếu chưa trả đồng nào</span><input id="fPaid" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"></label>
+        <p class="set-note" id="payLockNote" hidden>Đơn này có lịch sử trả tiền theo ngày nên ô trên được khóa. Muốn sửa: <b>Lịch Sử → bấm đơn → Khách thanh toán → Sửa / Xóa</b>.</p>
         <div class="pay-line"><span>Khách còn nợ</span><b id="sDebt">0đ</b></div>
       </div>
     </div>
@@ -1136,7 +1137,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.13';
+const APP_VERSION = '2.14';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -2622,6 +2623,11 @@ function updateTotals() {
   $('#payBox').classList.toggle('debt', debtMode);
   $$('#payMeth button').forEach(b => b.classList.toggle('on', b.dataset.m === state.form.pm));
   $('#payDebt').hidden = !debtMode;
+  const edInv = state.editingId ? state.invoices.find(x => x.id === state.editingId) : null;
+  const payLock = payHistoryLocked(edInv);
+  $('#fPaid').readOnly = payLock;
+  $('#payLockNote').hidden = !payLock;
+  if (payLock) $('#fPaid').value = fmtNum(paidOf(edInv));
   $('#sDebt').textContent = fmtMoney(t.debt);
   const op = $('#oProfit');
   const hasItems = state.form.items.some(it => str(it.name).trim() || it.price > 0);
@@ -2719,6 +2725,11 @@ function updateCustSuggest() {
 }
 
 /* ---------- Lưu & xuất ---------- */
+/* v2.14: đơn đã có nhiều lần trả (hoặc trả sau ngày lập) → màn Sửa đơn KHÔNG được gộp/đổi; sửa từng lần ở Chi tiết đơn */
+function payHistoryLocked(inv) {
+  const p = inv && inv.pays;
+  return !!(p && (p.length > 1 || (p.length === 1 && p[0].d !== inv.date)));
+}
 function buildInvoiceFromForm() {
   const f = state.form;
   const now = new Date().toISOString();
@@ -2747,7 +2758,7 @@ function buildInvoiceFromForm() {
   let pays = null;
   if (f.payMode === 'debt') {
     const p = Math.min(Math.max(0, Math.round(num(f.paid))), total);
-    pays = prev && prevSum === p ? prev : (p > 0 ? [{ d: f.date, a: p, m: f.pm }] : []);
+    pays = prev && (prevSum === p || payHistoryLocked(existing)) ? prev : (p > 0 ? [{ d: f.date, a: p, m: f.pm }] : []);
   } else if (prev) {
     pays = prev;
     if (prevSum < total) { const td = todayStr(); pays.push({ d: td > f.date ? td : f.date, a: total - prevSum, m: f.pm }); }
@@ -3476,8 +3487,10 @@ function detailPayHTML(inv) {
   let h = '<div class="sec">Khách thanh toán</div><div class="card">' +
     '<div class="kv"><span>Trạng thái</span>' + (d > 0 ? '<b class="orange">Còn nợ ' + fmtMoney(d) + '</b>' : '<b class="green">✓ Đã thanh toán đủ</b>') + '</div>' +
     '<div class="kv"><span>Khách đã trả</span><b>' + fmtMoney(pd) + '</b></div>';
-  if (inv.pays && inv.pays.length) h += inv.pays.map(q => '<div class="kv sub"><span>· ' + ymdToDisplay(q.d) + ' · ' + esc(payMLabel(q.m || inv.pm)) + '</span><b>' + fmtMoney(q.a) + '</b></div>').join('');
-  else if (pd > 0) h += '<div class="kv sub"><span>· ' + esc(payMLabel(inv.pm)) + '</span><b></b></div>';
+  const busy = state.editingId === inv.id; /* đơn đang mở ở màn Sửa → không sửa lần trả cùng lúc */
+  if (pd > 0) h += payList(inv).map((q, i) => '<div class="kv sub"><span class="wrap">· ' + ymdToDisplay(q.d) + ' · ' + esc(payMLabel(q.m)) + '</span><b>' + fmtMoney(q.a) + '</b></div>' +
+    (busy ? '' : '<div style="display:flex;justify-content:flex-end;gap:18px"><button type="button" class="linkbtn" data-dact="payedit" data-pi="' + i + '">Sửa</button><button type="button" class="linkbtn danger" data-dact="paydel" data-pi="' + i + '">Xóa</button></div>')).join('');
+  if (busy) h += '<div class="dnote">Đơn đang mở ở tab Tạo Hóa Đơn — lưu hoặc thoát sửa rồi mới sửa được từng lần trả.</div>';
   if (d > 0) {
     const days = diffDays(inv.date, todayStr());
     if (days > 0) h += '<div class="kv"><span>Đã nợ</span><b>' + days + ' ngày</b></div>';
@@ -3574,6 +3587,57 @@ function collectDebt(id) {
       }
     ]
   });
+}
+/* v2.14: sửa / xóa đúng 1 lần khách trả, các lần khác giữ nguyên */
+function savePays(id, pays) {
+  const inv = state.invoices.find(x => x.id === id);
+  if (!inv) return;
+  const nv = sanitizeInvoice(Object.assign({}, inv, { pays, updatedAt: new Date().toISOString() }));
+  replaceInvoice(nv);
+  saveInvoices();
+  renderHistory();
+  openDetailRefresh(id);
+  const left = debtOf(nv);
+  toast(left > 0 ? '✓ Đã lưu · còn nợ ' + fmtMoney(left) : '✓ Đã lưu · khách đã trả đủ', 2600);
+}
+function payEdit(id, i) {
+  const inv = state.invoices.find(x => x.id === id);
+  if (!inv) return;
+  const list = payList(inv), q = list[i];
+  if (!q) return;
+  const others = list.reduce((s, x, k) => s + (k === i ? 0 : x.a), 0);
+  const max = Math.max(inv.total - others, q.a);
+  const content = document.createElement('div');
+  content.innerHTML = '<label class="field"><span>Số tiền khách trả (đ)</span><input id="peAmt" class="big" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + fmtNum(q.a) + '"></label>' +
+    '<label class="field"><span>Ngày trả</span><input id="peDate" type="date" value="' + q.d + '"></label>' +
+    '<label class="field"><span>Khách trả bằng</span><select id="peM">' + (q.m ? '' : '<option value="" selected>chưa ghi</option>') +
+    Object.keys(PAY_M).map(k => '<option value="' + k + '"' + (q.m === k ? ' selected' : '') + '>' + PAY_M[k] + '</option>').join('') + '</select></label>';
+  content.querySelector('#peAmt').addEventListener('input', e => moneyInput(e.target));
+  uiDialog({
+    title: 'Sửa lần trả tiền', content,
+    buttons: [{ text: 'Hủy' }, {
+      text: 'Lưu', style: 'bold', onClick: dlg => {
+        const a = parseInt(onlyDigits(dlg.querySelector('#peAmt').value) || '0', 10);
+        if (!(a > 0)) { toast('Nhập số tiền. Muốn bỏ lần trả này thì bấm Xóa'); return false; }
+        if (a > max) { toast('Lần này tối đa ' + fmtMoney(max)); return false; }
+        let d = dlg.querySelector('#peDate').value;
+        if (!parseYMD(d)) d = q.d;
+        if (d < inv.date) d = inv.date;
+        list[i] = { d, a, m: dlg.querySelector('#peM').value };
+        savePays(id, list);
+      }
+    }]
+  });
+}
+async function payDelete(id, i) {
+  const inv = state.invoices.find(x => x.id === id);
+  if (!inv) return;
+  const list = payList(inv), q = list[i];
+  if (!q) return;
+  const ok = await uiConfirm('Xóa lần trả này?', 'Ngày ' + ymdToDisplay(q.d) + ': ' + fmtMoney(q.a) + '. Số tiền này sẽ tính lại vào nợ của khách.', 'Xóa', true);
+  if (!ok) return;
+  list.splice(i, 1);
+  savePays(id, list);
 }
 function openDetailRefresh(id) {
   const body = $('#dtBody'), top = body.scrollTop;
@@ -3697,7 +3761,9 @@ function setupHistory() {
   $('#dtBody').addEventListener('click', e => {
     const b = e.target.closest('[data-dact]');
     if (!b || !detailId) return;
-    if (b.dataset.dact === 'collect') collectDebt(detailId);
+    if (b.dataset.dact === 'payedit') payEdit(detailId, +b.dataset.pi);
+    else if (b.dataset.dact === 'paydel') payDelete(detailId, +b.dataset.pi);
+    else if (b.dataset.dact === 'collect') collectDebt(detailId);
     else if (b.dataset.dact === 'remind') remindDebt(detailId);
     else if (b.dataset.dact === 'carezalo') careZalo(detailId);
     else if (b.dataset.dact === 'caredone') setCare(detailId, true);
@@ -5452,7 +5518,8 @@ function renderSumPanel() {
     '<div class="pr ph"><span></span><span>Thu</span><span>Tổng chi</span><span>Lời</span><span>Lấy hàng</span><span>Xăng</span></div>' + parts.map(x => {
       const em = x.r.empty, tg = x.go || !em, tag = x.go ? 'button type="button" data-rgo="' + x.go + '"' : !em ? 'button type="button" data-det="day" data-da="' + x.a + '"' : 'div';
       return '<' + tag + ' class="pr' + (em ? ' em' : '') + (x.a <= t && x.b >= t ? ' cur' : '') + '"><span>' + esc(x.t) + '</span><span>' + (em ? '–' : fmtShort(x.r.sales)) + '</span><span>' + (em ? '–' : fmtShort(x.r.all)) + '</span><b class="' + (x.r.left < 0 ? 'red' : 'green') + '">' + (em ? '–' : fmtShort(x.r.left)) + '</b><span class="ship">' + (em || !x.r.ship ? '–' : fmtShort(x.r.ship)) + '</span><span class="xg">' + (em || !x.r.xang ? '–' : fmtShort(x.r.xang)) + '</span></' + (tg ? 'button' : 'div') + '>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' +
+    '<p class="set-note"><b>Tổng chi</b> gồm cả tiền đưa vợ, khoản riêng và đầu tư. <b>Lời</b> = thu − vốn hàng − chi tiệm, thợ, gia đình (chưa trừ đưa vợ, khoản riêng, đầu tư).</p>';
   /* v2.7: tổng tiền lấy hàng. Tuần làm việc = Thứ 2 → Thứ 7 (Chủ nhật nằm ngoài, hiện riêng nếu có) */
   if (p.k === 'week') {
     const wk = rangeReport(addDaysYMD(rg.a, 1), rg.b), sun = r.ship - wk.ship, sunX = r.xang - wk.xang;
@@ -5805,7 +5872,7 @@ function loanPayDialog(l) {
     }, { text: 'Hủy' }]
   });
 }
-function icsEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function icsEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
 function loanIcs(l) {
   const ds = l.due.replace(/-/g, ''), st = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   const sum = 'Trả nợ ' + (l.who || '') + ' ' + fmtMoney(loanLeft(l));
@@ -6382,7 +6449,7 @@ function setupMoney() {
     if (document.visibilityState === 'hidden') {
       const was = state.qdOpen;
       qdLock();
-      if (state.tab === 'books') {
+      if (state.tab === 'books' || state.tab === 'tonghop') {
         if (booksLockOn()) showTab('create');
         else if (was && state.bTab === 'qd') renderBooks();
       }
