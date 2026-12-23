@@ -1137,7 +1137,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.14';
+const APP_VERSION = '2.15';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -1385,6 +1385,8 @@ function addMonthsYMD(s, n) {
 }
 function ymdToUTC(s) { const p = parseYMD(s); return p ? Date.UTC(p.y, p.m - 1, p.d) : NaN; }
 function diffDays(from, to) { return Math.round((ymdToUTC(to) - ymdToUTC(from)) / 86400000); }
+/* v2.15: ngày bắt đầu BH riêng của món (bhFrom), trống = ngày lập phiếu */
+function wStart(it, date) { return it.bhFrom && parseYMD(it.bhFrom) ? it.bhFrom : date; }
 function warrantyInfo(dateStr, months, today) {
   months = Math.round(num(months));
   if (months <= 0) return { has: false, active: false, label: 'Không bảo hành' };
@@ -1634,7 +1636,10 @@ function baseOff(size, lhf) { return size * ((lhf - 1.25) / 2 + 0.97); }
 function itemWarrantyLine(it, dateStr, isQ) {
   const m = Math.round(num(it.warranty));
   if (m > 0 && isQ) return { text: 'Bảo hành ' + m + ' tháng', color: IC.green };
-  if (m > 0) return { text: 'BH ' + m + ' tháng · đến ' + ymdToDisplay(addMonthsYMD(dateStr, m)), color: IC.green };
+  if (m > 0) {
+    const from = wStart(it, dateStr);
+    return { text: 'BH ' + m + ' tháng · ' + (from !== dateStr ? 'từ ' + ymdToDisplay(from) + ' ' : '') + 'đến ' + ymdToDisplay(addMonthsYMD(from, m)), color: IC.green };
+  }
   return { text: 'Không bảo hành', color: IC.text3 };
 }
 
@@ -1889,7 +1894,8 @@ function buildInvoiceLayout(inv, S, qrImgs) {
     y = vy + 24;
   }
   /* ---- 6. Quy định bảo hành ---- */
-  const terms = str(inv.terms).trim();
+  let terms = str(inv.terms).trim();
+  if ((inv.items || []).some(it => it.bhFrom)) terms = terms.replace('tính từ ngày lập hóa đơn', 'tính từ ngày lập hóa đơn (hoặc ngày ghi riêng ở từng thiết bị)');
   if (terms) {
     const pp = 24, tw2 = CW - 2 * pp;
     const bg = rect(M, y, CW, 0, { fill: IC.amberBg, stroke: IC.amberLine, lw: 2, r: 18 });
@@ -2217,7 +2223,8 @@ function sanitizeInvoice(x) {
     note: str(it.note),
     qid: it.qid ? str(it.qid) : null,
     cost: costVal(it.cost), /* v1.7: giá vốn 1 ĐVT (null = chưa nhập), KHÔNG in lên hóa đơn */
-    nc: it.nc === true /* v2.10: true = camera bán KHÔNG kèm thẻ nhớ → kho không trừ thẻ */
+    nc: it.nc === true, /* v2.10: true = camera bán KHÔNG kèm thẻ nhớ → kho không trừ thẻ */
+    ...(num(it.warranty) > 0 && parseYMD(str(it.bhFrom)) && str(it.bhFrom) !== str(x.date) ? { bhFrom: str(it.bhFrom) } : {})
   }));
   let date = str(x.date);
   if (!parseYMD(date)) {
@@ -2298,8 +2305,8 @@ function payList(inv) {
 function payMLabel(m) { return PAY_M[m] || 'chưa ghi cách trả'; }
 /* v1.8: nhắc khách sắp hết bảo hành — lấy ngày hết BH muộn nhất trong đơn */
 function careInfo(inv, today) {
-  let end = '';
-  inv.items.forEach(it => { if (it.warranty > 0) { const e = addMonthsYMD(inv.date, it.warranty); if (e > end) end = e; } });
+  let end = '', from = inv.date;
+  inv.items.forEach(it => { if (it.warranty > 0) { const s = wStart(it, inv.date), e = addMonthsYMD(s, it.warranty); if (e > end) { end = e; from = s; } } });
   if (!end) return null;
   const left = diffDays(today || todayStr(), end);
   if (left > CARE_DAYS || left < -CARE_DAYS) return null;
@@ -2380,7 +2387,8 @@ function normalizeFormItem(it) {
     warranty: Math.max(0, Math.round(num(it.warranty, 0))),
     note: str(it.note),
     cost: costVal(it.cost),
-    nc: it.nc === true
+    nc: it.nc === true,
+    bhFrom: parseYMD(str(it.bhFrom)) ? str(it.bhFrom) : ''
   };
 }
 function formHasContent(f) {
@@ -2504,6 +2512,12 @@ function renderIdAndBanner() {
   if (fq) $('#fqNo').textContent = fq.no;
   $('#btnExportTxt').innerHTML = qm ? 'Lưu &amp; Xuất<br>Báo Giá' : 'Lưu &amp; Xuất Ảnh<br>Gửi Khách';
 }
+function bhFromHTML(it) {
+  if (!(it.warranty > 0) || state.form.kind === 'quote') return '';
+  const from = wStart(it, state.form.date);
+  return '<label class="field" style="margin:10px 0 0"><span>Tính bảo hành từ ngày (đến ' + ymdToDisplay(addMonthsYMD(from, it.warranty)) + ')</span>' +
+    '<input type="date" data-f="bhFrom" value="' + from + '"></label>';
+}
 function warrantySegHTML(v) {
   const opts = WARRANTY_OPTIONS.slice();
   if (opts.indexOf(v) < 0) { opts.push(v); opts.sort((a, b) => a - b); }
@@ -2555,6 +2569,7 @@ function itemHTML(it, i) {
     '</div></div>' +
     cardOptHTML(it) +
     '<div style="margin-top:10px"><span class="lbl">Bảo hành</span><div class="seg seg-w">' + warrantySegHTML(it.warranty) + '</div></div>' +
+    '<div data-out="bh">' + bhFromHTML(it) + '</div>' +
     '<input class="inp note" data-f="note" type="text" autocomplete="off" autocorrect="off" spellcheck="false" value="' + esc(it.note) + '" placeholder="Ghi chú: S/N camera, vị trí lắp… (tùy chọn)">' +
   '</div>';
 }
@@ -2744,7 +2759,8 @@ function buildInvoiceFromForm() {
       note: str(it.note).trim(),
       qid: it.qid || null,
       cost: costVal(it.cost),
-      nc: it.nc === true
+      nc: it.nc === true,
+      bhFrom: str(it.bhFrom)
     }));
   const sub = items.reduce((a, it) => a + it.qty * it.price, 0);
   const disc = Math.min(Math.max(0, Math.round(num(f.discount))), sub);
@@ -2887,6 +2903,7 @@ function setupCreate() {
     if (!parseYMD(v)) { e.target.value = state.form.date; return; }
     state.form.date = v;
     state.dateTouched = v !== todayStr();
+    renderItems();
     renderIdAndBanner();
     saveDraftSoon();
   });
@@ -2958,6 +2975,17 @@ function setupCreate() {
     if (f === 'qty' || f === 'price' || f === 'cost') { updateLineTotal(card, it); updateTotals(); }
     saveDraftSoon();
   });
+  /* dùng 'change' để không vẽ lại ô ngày khi đang gõ dở */
+  list.addEventListener('change', e => {
+    if (e.target.dataset.f !== 'bhFrom') return;
+    const card = e.target.closest('.item');
+    const it = card && state.form.items.find(x => x.uid === card.dataset.uid);
+    if (!it) return;
+    const v = e.target.value;
+    it.bhFrom = parseYMD(v) && v !== state.form.date ? v : '';
+    card.querySelector('[data-out="bh"]').innerHTML = bhFromHTML(it);
+    saveDraftSoon();
+  });
   list.addEventListener('focusout', e => {
     const el = e.target;
     if (!el.dataset || el.dataset.f !== 'qty') return;
@@ -3002,6 +3030,7 @@ function setupCreate() {
     } else if (btn.dataset.w != null) {
       it.warranty = parseInt(btn.dataset.w, 10) || 0;
       $$('button', btn.parentNode).forEach(b => b.classList.toggle('on', b === btn));
+      card.querySelector('[data-out="bh"]').innerHTML = bhFromHTML(it);
       saveDraftSoon();
     }
   });
@@ -3207,7 +3236,7 @@ function rowContext(inv, how, Q) {
 function invoiceWarrantySummary(inv, today) {
   let n = 0, active = 0, maxLeft = -1;
   inv.items.forEach(it => {
-    const w = warrantyInfo(inv.date, it.warranty, today);
+    const w = warrantyInfo(wStart(it, inv.date), it.warranty, today);
     if (!w.has) return;
     n++;
     if (w.active) { active++; maxLeft = Math.max(maxLeft, w.left); }
@@ -3256,7 +3285,7 @@ function renderStats(q) {
   let mN = 0, mSum = 0, dev = 0;
   state.invoices.forEach(inv => {
     if (inv.date.slice(0, 7) === ym) { mN++; mSum += inv.total; }
-    inv.items.forEach(it => { if (warrantyInfo(inv.date, it.warranty, today).active) dev += Math.max(1, it.qty); });
+    inv.items.forEach(it => { if (warrantyInfo(wStart(it, inv.date), it.warranty, today).active) dev += Math.max(1, it.qty); });
   });
   el.hidden = false;
   el.innerHTML =
@@ -3404,12 +3433,12 @@ function openDetail(id) {
   const c = inv.customer;
   const ph = onlyDigits(c.phone);
   const itemsHTML = inv.items.map((it, i) => {
-    const w = warrantyInfo(inv.date, it.warranty, today);
+    const w = warrantyInfo(wStart(it, inv.date), it.warranty, today);
     let badge, endLine = '';
     if (!w.has) badge = '<span class="badge none">Không bảo hành</span>';
     else if (w.active) badge = '<span class="badge ok">' + esc(w.label) + '</span>';
     else badge = '<span class="badge exp">Hết bảo hành</span>';
-    if (w.has) endLine = '<div class="dend">BH ' + it.warranty + ' tháng: ' + ymdToDisplay(inv.date) + ' → ' + ymdToDisplay(w.end) + (w.active ? '' : ' (đã hết ' + (-w.left) + ' ngày)') + '</div>';
+    if (w.has) endLine = '<div class="dend">BH ' + it.warranty + ' tháng: ' + ymdToDisplay(wStart(it, inv.date)) + ' → ' + ymdToDisplay(w.end) + (w.active ? '' : ' (đã hết ' + (-w.left) + ' ngày)') + '</div>';
     return '<div class="ditem"><div class="dn">' + (i + 1) + '. ' + esc(it.name) + '</div>' +
       '<div class="dq"><span>' + fmtNum(it.qty) + ' ' + esc(it.unit) + ' × ' + fmtMoney(it.price) + '</span><b>' + (it.qty * it.price > 0 ? fmtMoney(it.qty * it.price) : 'Miễn phí') + '</b></div>' +
       (it.note ? '<div class="dnote">' + esc(it.note) + '</div>' : '') +
@@ -3468,7 +3497,7 @@ function careMsg(inv) {
   const S = state.settings, ci = careInfo(inv);
   const nm = str(inv.customer.name).trim();
   const goods = inv.items.filter(it => it.warranty > 0).map(it => shortName(it.name, 40)).slice(0, 3).join(', ');
-  return 'Chào ' + (nm || 'anh/chị') + ', ' + str(S.shopName).trim() + ' xin báo: ' + goods + ' lắp ngày ' + ymdToDisplay(inv.date) +
+  return 'Chào ' + (nm || 'anh/chị') + ', ' + str(S.shopName).trim() + ' xin báo: ' + goods + ' lắp ngày ' + ymdToDisplay(ci ? ci.from : inv.date) +
     (ci && ci.left < 0 ? ' đã hết bảo hành từ ngày ' : ' sẽ hết bảo hành vào ngày ') + (ci ? ymdToDisplay(ci.end) : '') + '. ' +
     'Cửa hàng hỗ trợ kiểm tra camera miễn phí, thay thẻ nhớ mới và lắp thêm camera với giá ưu đãi cho khách cũ. ' +
     'Anh/chị cần gì cứ nhắn hoặc gọi ' + str(S.phone).trim() + '. Cảm ơn anh/chị!';
@@ -6793,7 +6822,7 @@ function expandInvoices(d) {
 }
 /* Gộp nhiều danh sách → 1 danh sách (theo createdAt), bỏ đơn đã xóa, sửa mã trùng */
 /* v1.7: cùng giờ sửa → ưu tiên bản có nhiều thông tin hơn (giá vốn, công nợ): máy chạy bản cũ đọc vào sẽ làm rơi các trường này */
-function invRich(v) { return v.items.reduce((a, it) => a + (it.cost != null ? 1 : 0), 0) + (v.pays ? 1 : 0) + (v.pm ? 1 : 0) + (v.careAt ? 1 : 0) + (v.outLabor ? 1 : 0); }
+function invRich(v) { return v.items.reduce((a, it) => a + (it.cost != null ? 1 : 0), 0) + (v.pays ? 1 : 0) + (v.pm ? 1 : 0) + (v.careAt ? 1 : 0) + (v.outLabor ? 1 : 0) + v.items.filter(it => it.bhFrom).length; }
 function syncMergeInvoices(lists, tombs) {
   const m = new Map();
   lists.forEach(list => (list || []).forEach(x => {
