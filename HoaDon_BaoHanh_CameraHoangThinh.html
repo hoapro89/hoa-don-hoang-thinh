@@ -1137,7 +1137,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.15';
+const APP_VERSION = '2.16';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -7484,6 +7484,7 @@ function init() {
   setupSheets();
   setupCrop();
   setupBooks();
+  setupQuickExp(); /* v2.16 */
   setupTH();
   setupMoney(); /* v2.1 */
   setupOffline(); /* v2.4: mở app khi mất mạng */
@@ -7514,6 +7515,299 @@ function init() {
     if (e.key === LS_KEYS.books) { state.books = loadBooks(); if (state.tab === 'books') renderBooks(); }
   });
 }
+/* =========================================================
+   v2.16 — GHI CHI NHANH: GIỌNG NÓI & QUÉT VietQR
+   Chỉ điền sẵn hộp xác nhận; chỉ ghi sổ khi bấm "Lưu".
+   ========================================================= */
+const QR_LEARN_KEY = 'htbh_qrlearn_v1'; /* riêng từng máy: { 'tk:BIN-STK' | 'ten:…' : cat } */
+const QR_LIB = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+const QR_SRI = 'sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+';
+
+/* Số tiền trong câu nói → { a: VNĐ (0 = không chắc), many: nghe thấy nhiều số tiền } */
+function qxMoney(text) {
+  let s = nfc(text).toLowerCase();
+  const W = { 'một': 1, 'hai': 2, 'ba': 3, 'bốn': 4, 'năm': 5, 'sáu': 6, 'bảy': 7, 'tám': 8, 'chín': 9, 'mười': 10 };
+  s = s.replace(/(^|\s)(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?=\s+(triệu|củ|trăm|nghìn|ngàn|cành)(\s|$))/g, (m, p, w) => p + W[w]);
+  const N = '(\\d{1,3}(?:[.,]\\d{3})+|\\d+(?:[.,]\\d+)?)';
+  const num1 = v => (/^\d{1,3}([.,]\d{3})+$/.test(v) ? Number(v.replace(/[.,]/g, '')) : Number(v.replace(',', '.')));
+  const end = '(?![\\p{L}\\d])';
+  const re = new RegExp(
+    N + '\\s*(?:triệu|củ|tr)' + end + '(?:\\s*(rưỡi)|\\s*(\\d{1,3})(?![\\d.,])(\\s*(?:trăm\\s*)?(?:nghìn|ngàn|k|cành)' + end + '|\\s*trăm' + end + ')?)?' +
+    '|' + N + '\\s*trăm(?:\\s*(?:nghìn|ngàn|k|cành))?' + end +
+    '|' + N + '\\s*(?:nghìn|ngàn|k|cành)' + end + '(?:\\s*(rưỡi))?' +
+    '|(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,})', 'gu');
+  const found = [];
+  let m;
+  while ((m = re.exec(s))) {
+    let v = 0;
+    if (m[1]) {
+      v = num1(m[1]) * 1e6;
+      if (m[2]) v += 5e5;
+      else if (m[3]) {
+        const t = Number(m[3]), unit = (m[4] || '').trim();
+        if (unit === 'trăm' || /^trăm/.test(unit)) v += t * 1e5;
+        else if (unit) v += t * 1e3;
+        else v += t * (m[3].length === 1 ? 1e5 : m[3].length === 2 ? 1e4 : 1e3);
+      }
+    } else if (m[5]) v = num1(m[5]) * 1e5;
+    else if (m[6]) v = num1(m[6]) * 1e3 + (m[7] ? 500 : 0);
+    else v = num1(m[8]);
+    v = Math.round(v);
+    if (v >= 1000 && v < 1e12) found.push(v);
+  }
+  return { a: found[0] || 0, many: found.length > 1 };
+}
+/* Thứ tự quan trọng: khoản riêng trước, ăn uống sau cùng */
+const QX_VOICE = [
+  ['vo', ['đưa vợ', 'đưa cho vợ', 'gửi vợ', 'đưa về cho vợ']],
+  ['h_cm', ['biếu']],
+  ['emut', ['cho em']],
+  ['dautu', ['đầu tư']],
+  ['h_an', ['cho vợ']],
+  ['h_dien', ['cho nhà']],
+  ['xg', ['xã giao', 'tiếp khách', 'đám cưới', 'đám tiệc', 'đám giỗ']],
+  ['xang', ['xăng']],
+  ['ship', ['ship', 'giao hàng', 'chuyển phát', 'lấy hàng', 'nhập hàng', 'gửi hàng', 'tiền xe']],
+  ['vattu', ['vật tư', 'dụng cụ']],
+  ['an', ['ăn', 'cơm', 'uống', 'cà phê', 'cafe', 'nhậu', 'phở', 'bún', 'hủ tiếu', 'bánh mì']]
+];
+/* So trên chữ KHÔNG dấu (tên cửa hàng trong QR) */
+const QX_SHOP = [
+  ['xang', ['petrolimex', 'pvoil', 'xang', 'cay xang']],
+  ['ship', ['ship', 'giao hang', 'chuyen phat', 'viettel post', 'ghn', 'ghtk', 'nha xe']],
+  ['an', ['pho', 'quan', 'cafe', 'coffee', 'restaurant', 'com', 'bun', 'an uong', 'nha hang']]
+];
+function qxCat(text, rules) {
+  const s = ' ' + text.replace(/[^\p{L}\d]+/gu, ' ').trim() + ' ';
+  const hit = rules.find(r => r[1].some(k => s.indexOf(' ' + k + ' ') >= 0));
+  return hit ? hit[0] : '';
+}
+function qxVoiceData(said) {
+  const note = nfc(said).replace(/\s+/g, ' ').trim();
+  const low = note.toLowerCase();
+  const mo = qxMoney(low);
+  const warn = [];
+  if (!mo.a) warn.push('Chưa nghe rõ số tiền (nên nói kèm “nghìn” hoặc “triệu”). Gõ số vào ô bên dưới.');
+  if (mo.many) warn.push('Nghe thấy nhiều số tiền — đang lấy số đầu tiên, anh kiểm tra lại.');
+  if (low.indexOf('nhập hàng') >= 0) warn.push('Tiền mua hàng để bán lại đã tính qua giá vốn / Kho. Ở đây chỉ ghi tiền xe lấy hàng.');
+  return { a: mo.a, cat: qxCat(low, QX_VOICE), d: low.indexOf('hôm qua') >= 0 ? addDaysYMD(todayStr(), -1) : todayStr(), note, warn };
+}
+
+/* ---------- VietQR / EMVCo ---------- */
+function qxTLV(s) {
+  const o = {};
+  let i = 0;
+  while (i < s.length) {
+    const id = s.substr(i, 2), len = s.substr(i + 2, 2);
+    if (!/^\d\d$/.test(id) || !/^\d\d$/.test(len) || i + 4 + +len > s.length) return null;
+    o[id] = s.substr(i + 4, +len);
+    i += 4 + +len;
+  }
+  return o;
+}
+function qxCrc(s) {
+  let c = 0xFFFF;
+  for (const b of new TextEncoder().encode(s)) {
+    c ^= b << 8;
+    for (let k = 0; k < 8; k++) c = ((c & 0x8000) ? (c << 1) ^ 0x1021 : c << 1) & 0xFFFF;
+  }
+  return c.toString(16).toUpperCase().padStart(4, '0');
+}
+function qxParseQR(raw) {
+  const s = String(raw || '').trim();
+  const t = s.indexOf('000201') === 0 ? qxTLV(s) : null;
+  if (!t || !t['63'] || qxCrc(s.slice(0, -4)) !== t['63'].toUpperCase()) return null;
+  const acc = qxTLV(t['38'] || '') || {}, bank = qxTLV(acc['01'] || '') || {}, extra = qxTLV(t['62'] || '') || {};
+  const amt = Number(t['54'] || 0);
+  return {
+    a: (!t['53'] || t['53'] === '704') && Number.isFinite(amt) && amt > 0 ? Math.round(amt) : 0,
+    name: str(t['59']).trim(), content: str(extra['08']).trim(),
+    bin: str(bank['00']), no: str(bank['01'])
+  };
+}
+function qxLearned() { const m = store.get(QR_LEARN_KEY, {}); return m && typeof m === 'object' ? m : {}; }
+function qxOnQR(raw) {
+  const q = qxParseQR(raw);
+  if (!q) { uiAlert('Không đọc được mã này', 'Đây không phải mã VietQR / EMVCo hợp lệ (hoặc mã bị mờ, lỗi). Hãy quét lại mã chuyển khoản.'); return; }
+  const key = q.no ? 'tk:' + q.bin + '-' + q.no : q.name ? 'ten:' + fold(q.name) : '';
+  const learned = key ? qxLearned()[key] : '';
+  const info = [q.name && 'Người nhận: ' + q.name, q.no && 'Số TK: ' + q.no, q.content && 'Nội dung: ' + q.content].filter(Boolean);
+  qxConfirm({
+    a: q.a,
+    cat: EXP_CATS.some(c => c.k === learned && !c.hide) ? learned : qxCat(fold(q.name + ' ' + q.content), QX_SHOP),
+    d: todayStr(),
+    note: [q.name, q.content].filter(Boolean).join(' · ') || (q.no ? 'CK đến ' + q.no : ''),
+    info, key, warn: q.a ? [] : ['Mã QR không có sẵn số tiền — anh gõ số tiền.']
+  });
+}
+
+/* ---------- Hộp xác nhận chung (chuỗi ngoài chỉ gán qua textContent / value) ---------- */
+function qxConfirm(x) {
+  const box = document.createElement('div');
+  box.innerHTML =
+    '<div class="qx-info rs-info"></div><div class="warnline qx-warn" style="white-space:pre-line;margin:0 0 10px"></div>' +
+    '<label class="field"><span>Số tiền (đ)</span><input class="big qx-a" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"></label>' +
+    '<label class="field"><span>Nhóm</span><select class="qx-g">' + EXP_GRPS.map(g => '<option value="' + g[0] + '">' + esc(g[1]) + '</option>').join('') + '</select></label>' +
+    '<label class="field"><span>Danh mục</span><select class="qx-c"></select></label>' +
+    '<label class="field"><span>Ngày chi</span><input class="qx-d" type="date"></label>' +
+    '<label class="field"><span>Ghi chú</span><input class="qx-n" type="text" autocomplete="off"></label>' +
+    (x.key ? '<label class="chk"><input type="checkbox" class="qx-l"><span>Nhớ người nhận này: lần sau quét tự chọn đúng danh mục</span></label>' : '');
+  const el = c => box.querySelector('.qx-' + c);
+  const fill = cat => {
+    el('c').innerHTML = '<option value="">— Chọn danh mục —</option>' + EXP_CATS.filter(c => c.g === el('g').value && !c.hide).map(c => '<option value="' + c.k + '">' + esc(c.t) + '</option>').join('');
+    el('c').value = cat || '';
+  };
+  el('g').value = x.cat ? catGrp(x.cat) : 'shop';
+  fill(x.cat);
+  el('g').addEventListener('change', () => fill(''));
+  el('info').textContent = (x.info || []).join(' · ');
+  el('warn').textContent = x.warn.join('\n');
+  el('a').value = x.a ? fmtNum(x.a) : '';
+  el('a').addEventListener('input', e => moneyInput(e.target));
+  el('d').value = x.d;
+  el('n').value = x.note;
+  uiDialog({
+    title: 'Kiểm tra khoản chi', content: box, stack: true,
+    buttons: [{
+      text: 'Lưu', style: 'bold', onClick: () => {
+        const a = parseInt(onlyDigits(el('a').value) || '0', 10), cat = el('c').value;
+        if (!(a > 0)) { toast('Nhập số tiền'); el('a').focus(); return false; }
+        if (!cat) { toast('Chọn danh mục'); return false; }
+        const d = parseYMD(el('d').value) ? el('d').value : todayStr();
+        state.books.expenses.push({ id: bookId('e_'), d, a, cat, note: el('n').value.trim(), u: nowIso() });
+        saveBooks();
+        if (x.key && el('l').checked) { const m = qxLearned(); m[x.key] = cat; store.set(QR_LEARN_KEY, m); }
+        state.bMonth = ymOf(d);
+        renderBooks();
+        toast('✓ Đã ghi ' + fmtMoney(a) + ' · ' + catLabel(cat));
+      }
+    }, { text: 'Hủy' }]
+  });
+  if (!x.a) el('a').focus(); /* iPhone có thể vẫn cần chạm 1 lần để hiện bàn phím */
+}
+function qxSecure() {
+  if (location.protocol !== 'file:' && window.isSecureContext !== false) return true;
+  uiAlert('Cần mở bằng link https', 'Micro và camera không chạy khi mở file trực tiếp (file://). Hãy mở app bằng link https://hoapro89.github.io/hoa-don-hoang-thinh/');
+  return false;
+}
+
+/* ---------- Giọng nói ---------- */
+function qxVoice() {
+  if (!qxSecure()) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const alt = 'Anh có thể bấm micro trên bàn phím iPhone để đọc vào ô Ghi chú, hoặc mở link bằng Safari / Chrome.';
+  if (!SR) { uiAlert('Máy chưa hỗ trợ nhận giọng nói', alt); return; }
+  const rec = new SR();
+  rec.lang = 'vi-VN';
+  rec.interimResults = false;
+  rec.continuous = false;
+  let done = false, dlg = null;
+  const finish = () => { done = true; if (dlg) dlg.close(); };
+  rec.onresult = e => { if (done) return; const said = e.results[0][0].transcript; finish(); qxConfirm(qxVoiceData(said)); };
+  rec.onerror = e => {
+    if (done) return;
+    finish();
+    const msg = {
+      'not-allowed': 'Chưa cấp quyền micro. Vào Cài đặt của máy / trình duyệt, cho phép Micro rồi thử lại.',
+      'service-not-allowed': 'Máy đang chặn nhận giọng nói (iPhone: bật Siri / Đọc chính tả). ' + alt,
+      'audio-capture': 'Không dùng được micro. Kiểm tra app khác có đang giữ micro không.',
+      'network': 'Nhận giọng nói cần có mạng. Kiểm tra mạng rồi thử lại.',
+      'no-speech': 'Chưa nghe thấy gì. Bấm lại và nói to, rõ hơn.'
+    }[e.error] || 'Không nhận được giọng nói. ' + alt;
+    uiAlert('Chưa ghi được bằng giọng nói', msg);
+  };
+  rec.onend = () => { if (!done) { finish(); toast('Chưa nghe thấy gì — bấm micro nói lại'); } };
+  try { rec.start(); } catch (e) { uiAlert('Không mở được micro', alt); return; }
+  dlg = uiDialog({ title: '🎤 Đang nghe…', message: 'Ví dụ: “đổ xăng 65 nghìn”, “hôm qua ăn cơm 40k”.', buttons: [{ text: 'Hủy', onClick: () => { done = true; rec.abort(); } }] });
+}
+
+/* ---------- Camera quét QR ---------- */
+let qxLibLoading = null, qxCloseScan = null;
+function qxLoadLib() {
+  if (window.Html5Qrcode) return Promise.resolve();
+  if (!qxLibLoading) qxLibLoading = new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = QR_LIB; sc.integrity = QR_SRI; sc.crossOrigin = 'anonymous';
+    sc.onload = ok;
+    sc.onerror = () => { sc.remove(); qxLibLoading = null; fail(new Error('lib')); };
+    document.head.appendChild(sc);
+  });
+  return qxLibLoading;
+}
+async function qxScan() {
+  if (!qxSecure()) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { uiAlert('Không mở được camera', 'Trình duyệt này không hỗ trợ camera. Hãy mở link bằng Safari hoặc Chrome.'); return; }
+  const box = document.createElement('div');
+  box.innerHTML = '<div id="qxReader" style="width:100%;min-height:220px;background:#000;border-radius:12px;overflow:hidden"></div><div class="dnote qx-st" style="margin-top:8px">Đang mở camera…</div>';
+  const host = box.firstChild, st = box.lastChild;
+  let dead = false, stream = null, lib = null, running = false, timer = 0;
+  const stop = () => {
+    dead = true;
+    clearTimeout(timer);
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (lib && running) { running = false; lib.stop().then(() => lib.clear()).catch(() => {}); }
+    qxCloseScan = null;
+  };
+  const dlg = uiDialog({ title: 'Quét mã QR', content: box, buttons: [{ text: 'Đóng', onClick: stop }] });
+  qxCloseScan = () => { stop(); dlg.close(); };
+  const got = text => { if (dead) return; qxCloseScan(); qxOnQR(text); };
+  try {
+    let det = null;
+    if ('BarcodeDetector' in window) {
+      const f = await window.BarcodeDetector.getSupportedFormats().catch(() => []);
+      if (f.indexOf('qr_code') >= 0) det = new window.BarcodeDetector({ formats: ['qr_code'] });
+    }
+    if (dead) return;
+    if (det) {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (dead) { s.getTracks().forEach(t => t.stop()); return; }
+      stream = s;
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.style.width = '100%'; v.style.display = 'block';
+      v.srcObject = s;
+      host.appendChild(v);
+      await v.play();
+      const tick = async () => {
+        if (dead) return;
+        const r = await det.detect(v).catch(() => []);
+        if (r.length) got(r[0].rawValue); else timer = setTimeout(tick, 200);
+      };
+      tick();
+    } else {
+      await qxLoadLib();
+      if (dead) return;
+      lib = new window.Html5Qrcode('qxReader');
+      await lib.start({ facingMode: 'environment' }, { fps: 10 }, got, () => {});
+      running = true;
+      if (dead) { running = false; await lib.stop(); return; }
+    }
+    st.textContent = 'Đưa mã QR vào giữa khung hình.';
+  } catch (e) {
+    if (dead) return;
+    qxCloseScan();
+    const n = String((e && (e.name || e.message)) || e);
+    uiAlert('Chưa quét được', e && e.message === 'lib' ? 'Lần đầu quét cần có mạng để tải bộ đọc QR. Kiểm tra mạng rồi thử lại.'
+      : /NotAllowed|Permission|Security/i.test(n) ? 'Chưa cấp quyền camera. Vào Cài đặt của máy / trình duyệt, cho phép Camera rồi thử lại.'
+        : 'Không mở được camera (không có camera sau hoặc app khác đang dùng).');
+  }
+}
+function setupQuickExp() {
+  const bar = document.createElement('div');
+  bar.className = 'row';
+  bar.style.marginBottom = '10px';
+  [['🎤 Nói khoản chi', qxVoice], ['📷 Quét QR', qxScan]].forEach(p => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn tinted';
+    b.style.minHeight = '60px';
+    b.textContent = p[0];
+    b.addEventListener('click', p[1]);
+    bar.appendChild(b);
+  });
+  $('#bExp').insertBefore(bar, $('#bExp').firstChild);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && qxCloseScan) qxCloseScan(); });
+}
+
 window.addEventListener('error', e => {
   if (!e || !e.message || e.message === 'Script error.') return;
   try { toast('⚠️ Lỗi: ' + e.message, 4000); } catch (_) { /* bỏ qua */ }
