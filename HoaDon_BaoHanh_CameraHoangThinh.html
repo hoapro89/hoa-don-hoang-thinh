@@ -1137,7 +1137,7 @@ button.tile:active{opacity:.75}
 /* =========================================================
    1. CẤU HÌNH, DỮ LIỆU MẶC ĐỊNH, TIỆN ÍCH CHUNG
    ========================================================= */
-const APP_VERSION = '2.16';
+const APP_VERSION = '2.17';
 const BACKUP_APP_ID = 'HoaDonBaoHanh_CameraHoangThinh';
 const LS_KEYS = {
   invoices: 'htbh_invoices_v1',
@@ -7691,34 +7691,82 @@ function qxSecure() {
   return false;
 }
 
-/* ---------- Giọng nói ---------- */
+/* ---------- Giọng nói (v2.17) ----------
+   Máy hay trả chữ tạm rồi ngắt, không chốt câu → giữ lại chữ tạm để dùng.
+   Nghe hụt thì hộp vẫn mở: bấm "Nói lại", hoặc gõ / đọc bằng micro bàn phím. */
+let qxStopVoice = null;
 function qxVoice() {
-  if (!qxSecure()) return;
+  if (qxStopVoice) qxStopVoice();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const alt = 'Anh có thể bấm micro trên bàn phím iPhone để đọc vào ô Ghi chú, hoặc mở link bằng Safari / Chrome.';
-  if (!SR) { uiAlert('Máy chưa hỗ trợ nhận giọng nói', alt); return; }
-  const rec = new SR();
-  rec.lang = 'vi-VN';
-  rec.interimResults = false;
-  rec.continuous = false;
-  let done = false, dlg = null;
-  const finish = () => { done = true; if (dlg) dlg.close(); };
-  rec.onresult = e => { if (done) return; const said = e.results[0][0].transcript; finish(); qxConfirm(qxVoiceData(said)); };
-  rec.onerror = e => {
-    if (done) return;
-    finish();
-    const msg = {
-      'not-allowed': 'Chưa cấp quyền micro. Vào Cài đặt của máy / trình duyệt, cho phép Micro rồi thử lại.',
-      'service-not-allowed': 'Máy đang chặn nhận giọng nói (iPhone: bật Siri / Đọc chính tả). ' + alt,
-      'audio-capture': 'Không dùng được micro. Kiểm tra app khác có đang giữ micro không.',
-      'network': 'Nhận giọng nói cần có mạng. Kiểm tra mạng rồi thử lại.',
-      'no-speech': 'Chưa nghe thấy gì. Bấm lại và nói to, rõ hơn.'
-    }[e.error] || 'Không nhận được giọng nói. ' + alt;
-    uiAlert('Chưa ghi được bằng giọng nói', msg);
+  const box = document.createElement('div');
+  box.innerHTML = '<div class="dnote qx-st" style="margin-bottom:8px"></div>' +
+    '<label class="field"><span>Câu nghe được (sửa hoặc gõ tay được)</span><input class="qx-said" type="text" autocomplete="off" placeholder="VD: đổ xăng 65 nghìn"></label>';
+  const st = box.firstChild, inp = box.querySelector('input');
+  let rec = null, silence = 0, limit = 0, dlg = null;
+  const stop = () => { /* bỏ hẳn lượt nghe đang chạy */
+    clearTimeout(silence); clearTimeout(limit);
+    const r = rec;
+    rec = null;
+    if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* bỏ qua */ } }
   };
-  rec.onend = () => { if (!done) { finish(); toast('Chưa nghe thấy gì — bấm micro nói lại'); } };
-  try { rec.start(); } catch (e) { uiAlert('Không mở được micro', alt); return; }
-  dlg = uiDialog({ title: '🎤 Đang nghe…', message: 'Ví dụ: “đổ xăng 65 nghìn”, “hôm qua ăn cơm 40k”.', buttons: [{ text: 'Hủy', onClick: () => { done = true; rec.abort(); } }] });
+  const close = () => { stop(); qxStopVoice = null; if (dlg) dlg.close(); };
+  const use = () => {
+    const said = inp.value.trim();
+    if (!said) return false;
+    close();
+    qxConfirm(qxVoiceData(said));
+    return true;
+  };
+  const listen = () => {
+    stop();
+    if (!SR || location.protocol === 'file:' || window.isSecureContext === false) {
+      st.textContent = 'Máy không tự nghe được ở đây. Chạm vào ô dưới, bấm micro trên bàn phím rồi đọc.';
+      return;
+    }
+    inp.value = '';
+    st.textContent = '🎤 Đang nghe… nói xong chờ 1–2 giây.';
+    const r = new SR();
+    r.lang = 'vi-VN';
+    r.interimResults = true;
+    r.continuous = false;
+    let err = '';
+    const end = () => {
+      if (rec !== r) return;
+      stop();
+      if (use()) return;
+      st.textContent = {
+        'not-allowed': 'Chưa cấp quyền micro. Cho phép Micro trong Cài đặt rồi bấm “Nói lại”.',
+        'service-not-allowed': 'Máy đang chặn nhận giọng nói (iPhone: bật Siri / Đọc chính tả). Có thể đọc bằng micro bàn phím vào ô dưới.',
+        'audio-capture': 'Micro đang bận hoặc không dùng được.',
+        'network': 'Mạng yếu nên không nhận được giọng nói. Bấm “Nói lại”.'
+      }[err] || 'Chưa nghe được. Bấm “Nói lại”, hoặc đọc bằng micro bàn phím vào ô dưới.';
+    };
+    const finish = () => { if (rec !== r) return; try { r.stop(); } catch (e) { /* bỏ qua */ } silence = setTimeout(end, 1200); };
+    r.onresult = e => {
+      if (rec !== r) return;
+      let t = '', final = true;
+      for (let i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal === false) final = false; }
+      inp.value = t.trim();
+      clearTimeout(silence);
+      if (final) end(); else silence = setTimeout(finish, 1800);
+    };
+    r.onerror = e => { err = e.error; end(); };
+    r.onend = end;
+    rec = r;
+    try { r.start(); } catch (e) { end(); return; }
+    limit = setTimeout(finish, 10000); /* máy treo không trả gì → tự dừng */
+  };
+  inp.addEventListener('focus', () => { if (rec) { stop(); st.textContent = 'Gõ hoặc đọc xong thì bấm “Dùng câu này”.'; } });
+  dlg = uiDialog({
+    title: 'Nói khoản chi', content: box, stack: true,
+    buttons: [
+      { text: 'Dùng câu này', style: 'bold', onClick: () => { if (!use()) toast('Chưa có câu nào'); return false; } },
+      { text: '🎤 Nói lại', onClick: () => { listen(); return false; } },
+      { text: 'Hủy', onClick: close }
+    ]
+  });
+  qxStopVoice = close;
+  listen();
 }
 
 /* ---------- Camera quét QR ---------- */
@@ -7805,7 +7853,7 @@ function setupQuickExp() {
     bar.appendChild(b);
   });
   $('#bExp').insertBefore(bar, $('#bExp').firstChild);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && qxCloseScan) qxCloseScan(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (qxCloseScan) qxCloseScan(); if (qxStopVoice) qxStopVoice(); } });
 }
 
 window.addEventListener('error', e => {
